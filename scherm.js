@@ -122,3 +122,20 @@ function render() {
 }
 
 store.on(`pub/${gid}`, v => { pub = v || {}; render(); });
+
+// Aftelklok naar 2027 onder het logo
+(function () {
+  const el = document.getElementById('klok');
+  if (!el) return;
+  const doel = new Date(2027, 0, 1, 0, 0, 0).getTime();
+  const p = n => String(n).padStart(2, '0');
+  function tik() {
+    let s = Math.floor((doel - Date.now()) / 1000);
+    if (s <= 0) { el.textContent = 'Gelukkig 2027!'; el.classList.add('klaar'); return; }
+    const d = Math.floor(s / 86400); s -= d * 86400;
+    const u = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    el.innerHTML = (d ? `<i>${d}d</i> ` : '') + `${p(u)}:${p(m)}:${p(sec)}`;
+    el.classList.toggle('spannend', !d && u === 0 && m < 10);
+  }
+  tik(); setInterval(tik, 1000);
+})();
