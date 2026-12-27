@@ -404,3 +404,27 @@ body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phas
 #video iframe { position: absolute; left: 0; top: -30%; width: 100%; height: 160%; border: 0; pointer-events: none; }
 .music .grow { flex: 1 1 100%; } .music .grow input { width: 100%; }
 #video.geluid { opacity: 0; width: 320px; left: 0; top: 0; transform: none; }
+
+/* captain-app: grote letters, één ding per scherm */
+.team-app { font-size: 21px; }
+.team-app .top { padding: 12px 16px; }
+.team-app .brand b { font-size: 26px; } .team-app .brand small { font-size: 17px; } .team-app #score { font-size: 34px; }
+.team-app #app { padding: 14px; }
+.team-app .card { padding: 22px 18px; }
+.team-app .card p { font-size: 22px; line-height: 1.35; }
+.team-app .card h2 { font-size: 46px; line-height: 1; margin-bottom: 14px; }
+.team-app .qmeta { font-size: 22px; margin-bottom: 12px; }
+.team-app .card p.qtext { font-size: 32px; line-height: 1.2; margin-bottom: 18px; }
+.team-app input, .team-app input.answer { font-size: 30px; padding: 18px 14px; width: 100%; box-sizing: border-box; margin-bottom: 16px; }
+.team-app .field { font-size: 22px; display: grid; gap: 8px; text-align: left; }
+.team-app .big { font-size: 42px; padding: 20px 12px; width: 100%; display: block; box-sizing: border-box; text-align: center; }
+.team-app button.ghost.wide { font-size: 20px; padding: 14px; margin-top: 14px; width: 100%; }
+.team-app .card p.given { font-size: 34px; line-height: 1.2; }
+.team-app .card p.roast { font-size: 24px; }
+.team-app .card p.hint { font-size: 17px; }
+.team-app .card p.pos { font-size: 110px; line-height: 1; } .team-app .pos small { font-size: 26px; }
+.team-app .card.win h2, .team-app .card.lose h2 { font-size: 64px; }
+.team-app .moodname { font-size: 72px !important; }
+.team-app .shot { cursor: pointer; } .team-app .shot.busy { opacity: .5; }
+.team-app .mood b { font-size: 22px; } .team-app .mood small { font-size: 14px; }
+.team-app .count { font-size: 22px; }
