@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Paco Ciao Kwis</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="screen">
+<div class="sky" aria-hidden="true"></div>
+<div id="stamp"><img src="logo-paco-ciao.png" alt="Paco Ciao" onerror="this.outerHTML='<b>Paco Ciao</b>'"><span>Het is bijna 2027</span></div>
+<main id="stage"></main>
+<footer id="strip"></footer>
+<div id="gate">
+  <div class="gatebox">
+    <div id="glogo"></div>
+    <h1>De Paco Ciao Kwis</h1>
+    <button id="startbtn" class="big go">Start het scherm</button>
+    <label class="btn">♪ Kies de map met mp3's<input id="folder" type="file" webkitdirectory multiple hidden></label>
+    <p id="folderinfo" class="hint">Geen map gekozen: muziek komt dan uit de map <code>audio/</code> van de site.</p>
+  </div>
+</div>
+<audio id="player" preload="auto"></audio>
+<script type="module" src="scherm.js"></script>
+</body>
+</html>

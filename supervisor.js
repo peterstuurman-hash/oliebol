@@ -1,0 +1,296 @@
+import { params, $, esc, rid, setHtml, createStore, suggest, num, firstAnswer, sortTeams, teamName, ranking, fmtPts, OLIEBOL } from './common.js';
+
+let gid = params.get('g'), key = params.get('k');
+if (!gid || !key) {
+  const saved = JSON.parse(localStorage.getItem('oliebol-sup') || 'null');
+  gid = saved?.gid || rid(6); key = saved?.key || rid(12);
+  history.replaceState(null, '', `?g=${gid}&k=${key}`);
+}
+localStorage.setItem('oliebol-sup', JSON.stringify({ gid, key }));
+
+const store = await createStore();
+const P = `pub/${gid}`, S = `secret/${gid}/${key}`;
+const st = { pub: {}, sec: {}, tab: localStorage.getItem('oliebol-tab') || 'setup' };
+const app = $('#app');
+$('#logo').innerHTML = OLIEBOL;
+$('#mode').textContent = store.mode === 'demo' ? 'supervisor · DEMOMODUS' : 'supervisor · online';
+
+const base = location.href.replace(/[^/]*$/, '').split('?')[0];
+const teamLink = tid => `${base}team.html?g=${gid}&t=${tid}`;
+const screenLink = `${base}scherm.html?g=${gid}`;
+
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2200); };
+const teams = () => sortTeams(st.pub.teams);
+const questions = () => Object.values(st.sec.questions || {}).sort((a, b) => a.round - b.round || a.nr - b.nr);
+const nextQ = () => questions().find(q => !st.sec.done?.[q.id]);
+const answerOf = (qid, tid) => st.pub.answers?.[qid]?.[tid] || {};
+
+/* ---------- nakijken ---------- */
+function suggestion(q, tid, part) {
+  const given = answerOf(q.id, tid)[part];
+  if (part === 'a' && q.type === 'benadering') {
+    const target = num(q.answer), mine = num(given);
+    if (mine === null || target === null) return 'fout';
+    const diffs = teams().map(t => num(answerOf(q.id, t.id).a)).filter(n => n !== null).map(n => Math.abs(n - target));
+    return Math.abs(mine - target) === Math.min(...diffs) ? 'goed' : 'fout';
+  }
+  return suggest(given, part === 'a' ? q.answer : q.answerB);
+}
+// true / false / undefined (nog niet gekeurd). Leeg antwoord is altijd fout.
+function verdict(q, tid, part) {
+  const j = st.sec.judg?.[q.id]?.[tid]?.[part];
+  if (j !== undefined && j !== null) return j;
+  return String(answerOf(q.id, tid)[part] ?? '').trim() ? undefined : false;
+}
+const partsOf = q => q.textB ? ['a', 'b'] : ['a'];
+const allJudged = q => teams().every(t => partsOf(q).every(p => verdict(q, t.id, p) !== undefined));
+const pointsFor = (q, tid) => (verdict(q, tid, 'a') ? +q.points || 0 : 0) + (q.textB && verdict(q, tid, 'b') ? +q.pointsB || 0 : 0);
+
+function calcScores(doneIds, round) {
+  const scores = {};
+  for (const t of teams()) {
+    let total = 0, r = 0;
+    for (const qid of doneIds) { const q = st.sec.questions[qid]; if (!q) continue; const p = pointsFor(q, t.id); total += p; if (q.round === round) r += p; }
+    scores[t.id] = { total, round: r };
+  }
+  return scores;
+}
+
+/* ---------- vragen inlezen ---------- */
+const secs = v => { if (v === '' || v == null) return null; const s = String(v).trim(); if (s.includes(':')) { const [m, x] = s.split(':'); return (+m) * 60 + (+x); } const n = parseFloat(s.replace(',', '.')); return isNaN(n) ? null : n; };
+const yes = v => /^(ja|j|yes|y|1|true|x)$/i.test(String(v ?? '').trim());
+function rowsToQuestions(rows) {
+  const out = {}; const count = {};
+  for (const raw of rows) {
+    const r = {}; for (const [k, v] of Object.entries(raw)) r[String(k).toLowerCase().trim().replace(/[\s-]+/g, '_')] = v;
+    const text = String(r.vraag ?? '').trim(); if (!text) continue;
+    const round = parseInt(r.ronde) || 1; count[round] = (count[round] || 0) + 1;
+    const nr = parseInt(r.nr) || count[round];
+    const music = String(r.muziek ?? '').trim();
+    let type = String(r.type ?? '').toLowerCase().trim();
+    type = type.startsWith('ben') ? 'benadering' : (music || type.startsWith('muz')) ? 'muziek' : 'open';
+    const id = `r${round}q${nr}`;
+    const pts = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 1 : n; };
+    out[id] = { id, round, nr, type, text, answer: String(r.antwoord ?? '').trim(), points: pts(r.punten),
+      textB: String(r.vraag_b ?? '').trim(), answerB: String(r.antwoord_b ?? '').trim(), pointsB: pts(r.punten_b),
+      music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim() };
+  }
+  return out;
+}
+// Tekstformaat: "1-2 Muziekvraag: Titel van de plaat?   (Africa)   Toto   [africa.mp3 30-45 loop]"
+function textToQuestions(text) {
+  const out = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.trim().match(/^(\d+)\s*-\s*(\d+)\s+(.*)$/); if (!m) continue;
+    const round = +m[1], nr = +m[2]; let rest = m[3], note = '', spec = '';
+    rest = rest.replace(/\[([^\]]*)\]\s*$/, (_, s) => { spec = s.trim(); return ''; }).trim();
+    const mus = rest.match(/^muziekvraag\s*(?:\(([^)]*)\))?\s*:\s*/i);
+    if (mus) { rest = rest.slice(mus[0].length); if (mus[1]) note = mus[1].trim(); }
+    const a = rest.match(/^(.*?)\s*\(([^()]*)\)\s*(.*)$/);
+    const textQ = (a ? a[1] : rest).trim(); if (!textQ) continue;
+    if (a?.[3]) note = [note, a[3].trim()].filter(Boolean).join(' · ');
+    const q = { id: `r${round}q${nr}`, round, nr, type: mus ? 'muziek' : 'open', text: textQ, answer: a ? a[2].trim() : '', points: 1, textB: '', answerB: '', pointsB: 1,
+      music: mus ? `${round}-${nr}.mp3` : '', start: 0, end: null, loop: false, note };
+    if (spec) { const p = spec.split(/\s+/); const f = p.find(x => /\.\w{2,4}$/.test(x)); if (f) q.music = f; const r = p.find(x => /^[\d:.,]+-[\d:.,]*$/.test(x)); if (r) { const [s, e] = r.split('-'); q.start = secs(s) || 0; q.end = secs(e); } q.loop = p.some(x => /^loop$/i.test(x)); }
+    out[q.id] = q;
+  }
+  return out;
+}
+const HEAD = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'vraag_b', 'antwoord_b', 'punten_b', 'muziek', 'start', 'eind', 'loop', 'notitie'];
+const DEMO = [
+  [1, 1, 'open', 'Welke stad is de hoofdstad van Australië?', 'Canberra', 1, '', '', '', '', '', '', ''],
+  [1, 2, 'open', 'Wie schilderde De Nachtwacht?', 'Rembrandt|Rembrandt van Rijn', 1, 'In welk jaar was het schilderij af?', '1642', 2, '', '', '', ''],
+  [1, 3, 'benadering', 'Hoeveel oliebollen eet Nederland rond oud en nieuw? (in miljoenen)', '130', 2, '', '', '', '', '', '', ''],
+  [2, 1, 'muziek', 'Welke artiest hoor je?', 'ABBA', 1, 'En welk nummer?', 'Happy New Year', 1, 'abba.mp3', 12, 22, 'ja'],
+  [2, 2, 'open', 'Hoeveel minuten duurt een voetbalwedstrijd zonder blessuretijd?', '90|negentig', 1, '', '', '', '', '', '', ''],
+];
+const toRows = aoa => aoa.map(r => Object.fromEntries(HEAD.map((h, i) => [h, r[i]])));
+
+/* ---------- foto's ---------- */
+async function toDataUrl(file) {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 720 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = bmp.width * s; c.height = bmp.height * s;
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.72);
+}
+
+/* ---------- schermen ---------- */
+function setupHtml() {
+  const started = !!st.pub.meta?.started, qs = questions();
+  const perRound = {}; qs.forEach(q => perRound[q.round] = (perRound[q.round] || 0) + 1);
+  return `
+  <section class="card">
+    <h2>Groot scherm</h2>
+    <p class="hint">Open deze link op de laptop aan de tv. Daar speelt ook de muziek.</p>
+    <div class="row"><input readonly value="${esc(screenLink)}"><button data-act="copy" data-v="${esc(screenLink)}">Kopieer</button><a class="btn" target="_blank" href="${esc(screenLink)}">Open</a></div>
+  </section>
+  <section class="card">
+    <h2>Teams <span class="count">${teams().length}</span></h2>
+    ${teams().map(t => `
+      <div class="team">
+        <div class="team-head"><span class="nr">${t.order}</span>
+          <input data-field="name" data-tid="${t.id}" value="${esc(t.name || '')}" placeholder="Teamnaam (vult de captain in)" ${started ? 'readonly' : ''}>
+          ${started ? '' : `<button class="ghost danger" data-act="delteam" data-tid="${t.id}" title="Verwijder team">✕</button>`}
+        </div>
+        <input data-field="captain" data-tid="${t.id}" value="${esc(t.captain || '')}" placeholder="Naam van de teamcaptain">
+        <input data-field="members" data-tid="${t.id}" value="${esc(t.members || '')}" placeholder="Namen van de overige teamleden">
+        <div class="row">
+          <button data-act="copy" data-v="${esc(teamLink(t.id))}">Kopieer link voor ${esc(t.captain || 'captain')}</button>
+          <label class="btn">📷 Foto<input type="file" accept="image/*" capture="environment" data-photo="${t.id}" hidden></label>
+        </div>
+        <div class="thumbs">${Object.entries(st.pub.photos?.[t.id] || {}).map(([pid, src]) => `<span><img src="${src}" alt=""><button data-act="delphoto" data-tid="${t.id}" data-pid="${pid}">✕</button></span>`).join('')}</div>
+      </div>`).join('')}
+    ${started ? '' : '<button data-act="addteam" class="wide">+ Team toevoegen</button>'}
+  </section>
+  <section class="card">
+    <h2>Vragen <span class="count">${qs.length}</span></h2>
+    <p class="hint">${qs.length ? Object.entries(perRound).map(([r, n]) => `Ronde ${r}: ${n}`).join(' · ') : 'Nog geen vragen geladen.'}</p>
+    <div class="row">
+      <label class="btn">Upload vragen (Excel of .txt)<input type="file" accept=".xlsx,.xls,.csv,.txt" data-upload hidden></label>
+      <button data-act="template">Download sjabloon</button>
+      <button class="ghost" data-act="demo">Voorbeeldvragen</button>
+    </div>
+    ${qs.length ? `<details><summary>Bekijk de vragen</summary><ol class="qlist">${qs.map(q => `<li><b>R${q.round}.${q.nr}</b> ${esc(q.text)} <i>${esc(firstAnswer(q.answer))}</i> <span class="tag">${fmtPts(q.points)} pt</span>${q.textB ? ` <span class="tag">B: ${esc(firstAnswer(q.answerB))} · ${fmtPts(q.pointsB)} pt</span>` : ''}${q.type !== 'open' ? ` <span class="tag">${q.type}${q.music ? ' ♪ ' + esc(q.music) : ''}</span>` : ''}</li>`).join('')}</ol></details>` : ''}
+  </section>
+  <section class="card">
+    <button class="ghost danger" data-act="reset">Alles wissen en opnieuw beginnen</button>
+  </section>`;
+}
+
+function musicHtml(q) {
+  if (!q.music) return '';
+  return `<div class="music"><b>♪ ${esc(q.music)}</b>
+    <label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
+    <label>eind <input type="number" min="0" step="1" data-q="end" value="${q.end || ''}" placeholder="–"></label>
+    <label><input type="checkbox" data-q="loop" ${q.loop ? 'checked' : ''}> loop</label>
+    <button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Stop</button></div>`;
+}
+
+function judgeHtml(q) {
+  return teams().map(t => `<div class="jrow"><div class="jteam">${esc(teamName(t))}</div>
+    ${partsOf(q).map(p => {
+      const given = String(answerOf(q.id, t.id)[p] ?? '').trim(), v = verdict(q, t.id, p), sug = suggestion(q, t.id, p);
+      return `<div class="jpart">${q.textB ? `<span class="ab">${p.toUpperCase()}</span>` : ''}
+        <span class="ans ${given ? '' : 'empty'}">${given ? esc(given) : 'leeg'}</span>
+        <span class="tag ${sug}">${sug === 'bijna' ? 'bijna goed' : sug}</span>
+        <span class="jbtn"><button class="ok ${v === true ? 'on' : ''}" data-act="judge" data-tid="${t.id}" data-p="${p}" data-v="1">✓</button><button class="no ${v === false ? 'on' : ''}" data-act="judge" data-tid="${t.id}" data-p="${p}" data-v="0">✗</button></span>
+      </div>`;
+    }).join('')}</div>`).join('');
+}
+
+function gameHtml() {
+  const { pub, sec } = st, qs = questions(), phase = pub.state?.phase || 'lobby';
+  if (!qs.length || !teams().length) return `<section class="card"><p>Voeg eerst teams en vragen toe bij <b>Voorbereiden</b>.</p></section>`;
+  if (!pub.meta?.started) return `<section class="card center"><p>${teams().length} teams, ${qs.length} vragen. Na de start kunnen captains hun teamnaam niet meer wijzigen.</p><button class="big go" data-act="start">Start het spel</button></section>`;
+  const cur = pub.q && sec.questions?.[pub.q.id], next = nextQ();
+  const roundShown = phase === 'round' && pub.state.round === next?.round;
+  const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
+  const nextBtn = !next ? '' : firstOfRound && !roundShown
+    ? `<button class="big drum" data-act="round">Toon RONDE ${next.round}</button><p class="hint center">Het scherm toont eerst alleen de ronde.</p>`
+    : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button><p class="hint center">${esc(next.text)}</p>`;
+  const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
+  const after = lastOfRound ? `<button class="big drum" data-act="drum">🥁 Tromgeroffel</button>` : nextBtn;
+  const qbox = cur ? `<section class="card qbox">
+      <div class="qmeta">Ronde ${cur.round} · vraag ${cur.nr} · ${cur.type}</div>
+      <p class="qtext">${esc(cur.text)}</p>
+      <p class="qans">Antwoord: <b>${esc(cur.answer.replaceAll('|', ' / '))}</b> <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${cur.points}"></label></p>
+      ${cur.textB ? `<p class="qtext sub">B. ${esc(cur.textB)}</p><p class="qans">Antwoord B: <b>${esc(cur.answerB.replaceAll('|', ' / '))}</b> <label>punten <input type="number" step="0.5" min="0" data-pts="pointsB" value="${cur.pointsB}"></label></p>` : ''}
+      ${cur.note ? `<p class="qnote">📝 ${esc(cur.note)}</p>` : ''}
+      ${musicHtml(cur)}</section>` : '';
+  const rank = () => `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(pub.teams, pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>`;
+
+  if (phase === 'lobby' || phase === 'round' || !cur) return `<section class="card center">${nextBtn}</section>${rank()}`;
+  if (phase === 'question') return `${qbox}<section class="card"><h2>Binnenkomende antwoorden</h2>
+      ${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live"><span>${esc(teamName(t))}</span><i>${esc([a.a, a.b].filter(Boolean).join(' / ')) || '…'}</i>${a.sent ? '<b class="tag goed">verstuurd</b>' : ''}</div>`; }).join('')}
+    </section><button class="big stop" data-act="stop">STOP</button>`;
+  if (phase === 'closed') { const ready = allJudged(cur); return `${qbox}<section class="card"><h2>Keuren</h2>${judgeHtml(cur)}
+      <button class="wide" data-act="auto">Neem voorstellen over (goed en fout)</button></section>
+      <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>${ready ? 'Toon het goede antwoord' : 'Keur eerst alle antwoorden'}</button>`; }
+  if (phase === 'answer') return `${qbox}<section class="card center"><button class="big shame" data-act="wrong">Toon de foute antwoorden</button>${after}</section>${rank()}`;
+  if (phase === 'wrong') return `${qbox}<section class="card center">${after}</section>${rank()}`;
+  if (phase === 'drum') return `<section class="card center"><p>Het tromgeroffel loopt…</p><button class="big go" data-act="go">GO! Toon de ${next ? 'tussenstand' : 'eindstand'}</button></section>`;
+  if (phase === 'standings') return `<section class="card center">${nextBtn}</section>${rank()}`;
+  return `<section class="card center"><h2>Het spel is afgelopen</h2><p>Gelukkig nieuwjaar!</p></section>${rank()}`;
+}
+
+let pending = false;
+function render() {
+  const a = document.activeElement;
+  if (a && app.contains(a) && a.matches('input:not([type=file]):not([type=checkbox])')) { pending = true; return; }
+  pending = false;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
+  const y = scrollY;
+  setHtml(app, st.tab === 'setup' ? setupHtml() : gameHtml());
+  scrollTo(0, y);
+}
+app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50));
+
+/* ---------- acties ---------- */
+const setPhase = (phase, extra = {}) => store.update(P, { state: { phase, n: Date.now() }, ...extra });
+const stopMusic = () => ({ cmd: 'stop', n: Date.now() });
+
+const acts = {
+  async copy(d) { try { await navigator.clipboard.writeText(d.v); toast('Link gekopieerd'); } catch { prompt('Kopieer de link:', d.v); } },
+  addteam() { const order = Math.max(0, ...teams().map(t => t.order || 0)) + 1; store.set(`${P}/teams/${rid(8)}`, { order, name: '', members: '' }); },
+  delteam(d) { if (confirm('Dit team verwijderen?')) store.update(P, { [`teams/${d.tid}`]: null, [`photos/${d.tid}`]: null }); },
+  delphoto(d) { store.set(`${P}/photos/${d.tid}/${d.pid}`, null); },
+  template() { const ws = XLSX.utils.aoa_to_sheet([HEAD, ...DEMO]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, 'slimste-oliebol-vragen.xlsx'); },
+  demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
+  async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
+  start() { store.update(P, { meta: { started: true }, state: { phase: 'lobby', n: Date.now() } }); },
+  round() { const q = nextQ(); if (q) store.update(P, { state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() }, music: stopMusic() }); },
+  show() {
+    const q = nextQ(); if (!q) return;
+    const inRound = questions().filter(x => x.round === q.round).length;
+    store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, inRound },
+      reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
+  },
+  play() { const q = st.sec.questions[st.pub.q.id]; store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
+  stopmusic() { store.set(`${P}/music`, stopMusic()); },
+  stop() { setPhase('closed', { music: stopMusic() }); },
+  judge(d) { store.set(`${S}/judg/${st.pub.q.id}/${d.tid}/${d.p}`, d.v === '1'); },
+  auto() {
+    const q = st.sec.questions[st.pub.q.id], up = {};
+    for (const t of teams()) for (const p of partsOf(q)) { if (verdict(q, t.id, p) !== undefined) continue; const s = suggestion(q, t.id, p); if (s !== 'bijna') up[`${t.id}/${p}`] = s === 'goed'; }
+    if (Object.keys(up).length) store.update(`${S}/judg/${q.id}`, up); else toast('Alleen de twijfelgevallen staan nog open');
+  },
+  async reveal() {
+    const q = st.sec.questions[st.pub.q.id]; if (!allJudged(q)) return;
+    const results = {};
+    for (const t of teams()) { const a = answerOf(q.id, t.id); results[t.id] = { a: a.a || '', b: a.b || '', okA: !!verdict(q, t.id, 'a'), okB: !!(q.textB && verdict(q, t.id, 'b')), pts: pointsFor(q, t.id) }; }
+    const done = [...Object.keys(st.sec.done || {}), q.id];
+    await store.set(`${S}/done/${q.id}`, true);
+    await store.update(P, { reveal: { qid: q.id, answer: firstAnswer(q.answer), answerB: q.textB ? firstAnswer(q.answerB) : '', results }, scores: calcScores(done, q.round), music: stopMusic(), state: { phase: 'answer', n: Date.now() } });
+  },
+  wrong() { setPhase('wrong'); },
+  drum() { setPhase('drum', { music: stopMusic() }); },
+  go() { setPhase(nextQ() ? 'standings' : 'final'); },
+};
+
+document.addEventListener('click', e => {
+  const tab = e.target.closest('[data-tab]');
+  if (tab) { st.tab = tab.dataset.tab; localStorage.setItem('oliebol-tab', st.tab); document.activeElement?.blur(); pending = false; return render(); }
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset);
+});
+
+app.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.field) return store.set(`${P}/teams/${t.dataset.tid}/${t.dataset.field}`, t.value.trim());
+  if (t.dataset.pts) { const v = parseFloat(t.value) || 0, id = st.pub.q.id; return store.update('', { [`${S}/questions/${id}/${t.dataset.pts}`]: v, [`${P}/q/${t.dataset.pts}`]: v }); }
+  if (t.dataset.photo && t.files[0]) { try { await store.set(`${P}/photos/${t.dataset.photo}/${rid(6)}`, await toDataUrl(t.files[0])); toast('Foto opgeslagen'); } catch { toast('Foto lukte niet'); } return; }
+  if (t.dataset.q) { const v = t.type === 'checkbox' ? t.checked : (parseFloat(t.value) || 0); return store.set(`${S}/questions/${st.pub.q.id}/${t.dataset.q}`, v); }
+  if ('upload' in t.dataset && t.files[0]) {
+    try {
+      let qs;
+      if (/\.txt$/i.test(t.files[0].name)) qs = textToQuestions(await t.files[0].text());
+      else { const wb = XLSX.read(await t.files[0].arrayBuffer()); qs = rowsToQuestions(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })); }
+      if (!Object.keys(qs).length) return toast('Geen vragen gevonden. Klopt de kolom "vraag"?');
+      await store.set(`${S}/questions`, qs); toast(`${Object.keys(qs).length} vragen geladen`);
+    } catch (err) { console.error(err); toast('Bestand kon niet gelezen worden'); }
+  }
+});
+
+store.on(P, v => { st.pub = v || {}; render(); });
+store.on(S, v => { st.sec = v || {}; render(); });
