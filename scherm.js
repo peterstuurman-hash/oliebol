@@ -31,7 +31,22 @@ $('#folder').addEventListener('change', e => {
   for (const f of e.target.files) if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) local.set(f.name.toLowerCase(), URL.createObjectURL(f));
   $('#folderinfo').textContent = `${local.size} muziekbestanden gevonden.`;
 });
+// YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
+let yt = null, ytTick = null, ytApi = null;
+function stopVideo() { clearInterval(ytTick); ytTick = null; try { yt?.destroy(); } catch {} yt = null; $('#video').hidden = true; $('#video').innerHTML = '<div id="ytbox"></div>'; }
+function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s); }); }
+async function video(m) {
+  const YT = await loadYt(); $('#video').hidden = false; $('#video').classList.toggle('geluid', !!m.sound);
+  const start = m.start || 0, end = m.end > start ? m.end : 0;
+  const mine = yt = new YT.Player('ytbox', { host: 'https://www.youtube-nocookie.com', videoId: m.id, width: '100%', height: '100%',
+    playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start },
+    events: { onReady: e => { e.target.seekTo(start, true); e.target.playVideo(); },
+      onStateChange: e => { if (e.data === 0 && yt === mine) { if (m.loop) { mine.seekTo(start, true); mine.playVideo(); } else stopVideo(); } } } });
+  ytTick = setInterval(() => { if (yt !== mine || !end || !mine.getCurrentTime) return; if (mine.getCurrentTime() >= end) { if (m.loop) mine.seekTo(start, true); else stopVideo(); } }, 200);
+}
 function music(m) {
+  stopVideo();
+  if (m?.cmd === 'video') { player.pause(); clip = null; return video(m); }
   if (!m || m.cmd !== 'play') { player.pause(); clip = null; return; }
   clip = m;
   player.src = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
