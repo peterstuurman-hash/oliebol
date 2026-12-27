@@ -86,7 +86,7 @@ function rowsToQuestions(rows) {
     const pts = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 1 : n; };
     out[id] = { id, round, nr, type, text, answer: String(r.antwoord ?? '').trim(), points: pts(r.punten),
       textB: String(r.vraag_b ?? '').trim(), answerB: String(r.antwoord_b ?? '').trim(), pointsB: pts(r.punten_b),
-      music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim() };
+      music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim(), ...parseLink(r.link || r.video || r.youtube || r.spotify) };
   }
   return out;
 }
@@ -104,12 +104,20 @@ function textToQuestions(text) {
     if (a?.[3]) note = [note, a[3].trim()].filter(Boolean).join(' · ');
     const q = { id: `r${round}q${nr}`, round, nr, type: mus ? 'muziek' : 'open', text: textQ, answer: a ? a[2].trim() : '', points: 1, textB: '', answerB: '', pointsB: 1,
       music: mus ? `${round}-${nr}.mp3` : '', start: 0, end: null, loop: false, note };
-    if (spec) { const p = spec.split(/\s+/); const f = p.find(x => /\.\w{2,4}$/.test(x)); if (f) q.music = f; const r = p.find(x => /^[\d:.,]+-[\d:.,]*$/.test(x)); if (r) { const [s, e] = r.split('-'); q.start = secs(s) || 0; q.end = secs(e); } q.loop = p.some(x => /^loop$/i.test(x)); }
+    if (spec) { const p = spec.split(/\s+/); const u = p.find(x => /^https?:/i.test(x)); if (u) Object.assign(q, parseLink(u)); const f = p.find(x => !/^https?:/i.test(x) && /\.\w{2,4}$/.test(x)); if (f) q.music = f; const r = p.find(x => /^[\d:.,]+-[\d:.,]*$/.test(x)); if (r) { const [s, e] = r.split('-'); q.start = secs(s) || 0; q.end = secs(e); } q.loop = p.some(x => /^loop$/i.test(x)); }
     out[q.id] = q;
   }
   return out;
 }
-const HEAD = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'vraag_b', 'antwoord_b', 'punten_b', 'muziek', 'start', 'eind', 'loop', 'notitie'];
+// YouTube-link -> video-id, Spotify-link -> link (die opent de supervisor zelf)
+function parseLink(s) {
+  s = String(s ?? '').trim();
+  const y = s.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/);
+  if (y) return { video: y[1] };
+  if (/^https?:\/\/open\.spotify\.com\//i.test(s)) return { spotify: s };
+  return {};
+}
+const HEAD = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'vraag_b', 'antwoord_b', 'punten_b', 'muziek', 'start', 'eind', 'loop', 'notitie', 'link'];
 const DEMO = [
   [1, 1, 'open', 'Welke stad is de hoofdstad van Australië?', 'Canberra', 1, '', '', '', '', '', '', ''],
   [1, 2, 'open', 'Wie schilderde De Nachtwacht?', 'Rembrandt|Rembrandt van Rijn', 1, 'In welk jaar was het schilderij af?', '1642', 2, '', '', '', ''],
@@ -175,12 +183,15 @@ function setupHtml() {
 }
 
 function musicHtml(q) {
-  if (!q.music) return '';
-  return `<div class="music"><b>♪ ${esc(q.music)}</b>
-    <label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
+  const link = q.video ? `https://youtu.be/${q.video}` : q.spotify || '';
+  return `<div class="music">${q.music && !q.video ? `<b>♪ ${esc(q.music)}</b>` : ''}${q.video ? '<b>▶ YouTube-fragment</b>' : ''}
+    <label class="grow">YouTube- of Spotify-link <input type="text" data-q="link" value="${esc(link)}" placeholder="plak hier een link"></label>
+    ${q.music || q.video ? `<label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
     <label>eind <input type="number" min="0" step="1" data-q="end" value="${q.end || ''}" placeholder="–"></label>
     <label><input type="checkbox" data-q="loop" ${q.loop ? 'checked' : ''}> loop</label>
-    <button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Stop</button></div>`;
+    ${q.video ? `<label><input type="checkbox" data-q="sound" ${q.sound ? 'checked' : ''}> alleen geluid</label>` : ''}
+    <button data-act="play">▶ Speel op scherm</button><button data-act="stopmusic">■ Stop</button>` : ''}
+    ${q.spotify ? `<a class="btn" target="_blank" rel="noopener" href="${esc(q.spotify)}">Open in Spotify (speelt op dit toestel)</a>` : ''}</div>`;
 }
 
 function judgeHtml(q) {
@@ -286,7 +297,7 @@ const acts = {
     store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, inRound },
       reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
-  play() { const q = st.sec.questions[st.pub.q.id]; store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
+  play() { const q = st.sec.questions[st.pub.q.id]; if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!q.sound, n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
   async newlink(d) {
@@ -345,6 +356,7 @@ app.addEventListener('change', async e => {
   if (t.dataset.field) return store.set(`${P}/teams/${t.dataset.tid}/${t.dataset.field}`, t.value.trim());
   if (t.dataset.pts) { const v = parseFloat(t.value) || 0, id = st.pub.q.id; return store.update('', { [`${S}/questions/${id}/${t.dataset.pts}`]: v, [`${P}/q/${t.dataset.pts}`]: v }); }
   if (t.dataset.photo && t.files[0]) { try { await store.set(`${P}/photos/${t.dataset.photo}/${rid(6)}`, await toDataUrl(t.files[0])); toast('Foto opgeslagen'); } catch { toast('Foto lukte niet'); } return; }
+  if (t.dataset.q === 'link') { const l = parseLink(t.value); return store.update(`${S}/questions/${st.pub.q.id}`, { video: l.video || null, spotify: l.spotify || null }); }
   if (t.dataset.q) { const v = t.type === 'checkbox' ? t.checked : (parseFloat(t.value) || 0); return store.set(`${S}/questions/${st.pub.q.id}/${t.dataset.q}`, v); }
   if ('upload' in t.dataset && t.files[0]) {
     try {
