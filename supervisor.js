@@ -117,6 +117,8 @@ function parseLink(s) {
   if (/^https?:\/\/open\.spotify\.com\//i.test(s)) return { spotify: s };
   return {};
 }
+// bij muziekvragen staat "alleen geluid" standaard aan, tenzij de supervisor het uitzet
+const soundOnly = q => q.sound ?? q.type === 'muziek';
 const HEAD = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'vraag_b', 'antwoord_b', 'punten_b', 'muziek', 'start', 'eind', 'loop', 'notitie', 'link'];
 const DEMO = [
   [1, 1, 'open', 'Welke stad is de hoofdstad van Australië?', 'Canberra', 1, '', '', '', '', '', '', ''],
@@ -189,7 +191,7 @@ function musicHtml(q) {
     ${q.music || q.video ? `<label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
     <label>eind <input type="number" min="0" step="1" data-q="end" value="${q.end || ''}" placeholder="–"></label>
     <label><input type="checkbox" data-q="loop" ${q.loop ? 'checked' : ''}> loop</label>
-    ${q.video ? `<label><input type="checkbox" data-q="sound" ${q.sound ? 'checked' : ''}> alleen geluid</label>` : ''}
+    ${q.video ? `<label><input type="checkbox" data-q="sound" ${soundOnly(q) ? 'checked' : ''}> alleen geluid</label>` : ''}
     <button data-act="play">▶ Speel op scherm</button><button data-act="stopmusic">■ Stop</button>` : ''}
     ${q.spotify ? `<a class="btn" target="_blank" rel="noopener" href="${esc(q.spotify)}">Open in Spotify (speelt op dit toestel)</a>` : ''}</div>`;
 }
@@ -297,7 +299,7 @@ const acts = {
     store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, inRound },
       reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
-  play() { const q = st.sec.questions[st.pub.q.id]; if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!q.sound, n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
+  play() { const q = st.sec.questions[st.pub.q.id]; if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!soundOnly(q), n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
   async newlink(d) {
