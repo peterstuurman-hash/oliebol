@@ -1,0 +1,124 @@
+import { params, $, esc, createStore, setHtml, pick, hash, fmtPts, sortTeams, teamName, ranking, OLIEBOL, ROAST_WRONG, ROAST_EMPTY, PRAISE, LAST_PLACE, NOBODY, SERIOUS } from './common.js';
+
+const gid = params.get('g');
+const stage = $('#stage'), strip = $('#strip'), player = $('#player');
+$('#glogo').innerHTML = OLIEBOL;
+const store = await createStore();
+let pub = {};
+
+/* ---------- geluid ---------- */
+let ac, drumTimer;
+const ctx = () => ac ??= new AudioContext();
+function noise(t, dur, gain, type, freq) {
+  const c = ctx(), buf = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = buf; f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f).connect(g).connect(c.destination); src.start(t);
+}
+function startDrum() {
+  stopDrum(); const c = ctx(); let t = c.currentTime + 0.05;
+  drumTimer = setInterval(() => { while (t < c.currentTime + 0.3) { noise(t, 0.09, 0.25 + Math.random() * 0.25, 'bandpass', 220); t += 0.045 + Math.random() * 0.012; } }, 100);
+}
+function stopDrum() { clearInterval(drumTimer); drumTimer = null; }
+const crash = () => { const t = ctx().currentTime; noise(t, 1.8, 0.6, 'highpass', 3500); noise(t, 0.3, 0.9, 'lowpass', 120); };
+
+/* ---------- muziek ---------- */
+const local = new Map();
+let clip = null;
+$('#folder').addEventListener('change', e => {
+  for (const f of e.target.files) if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) local.set(f.name.toLowerCase(), URL.createObjectURL(f));
+  $('#folderinfo').textContent = `${local.size} muziekbestanden gevonden.`;
+});
+function music(m) {
+  if (!m || m.cmd !== 'play') { player.pause(); clip = null; return; }
+  clip = m;
+  player.src = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
+  player.addEventListener('loadedmetadata', () => { player.currentTime = m.start || 0; player.play().catch(() => {}); }, { once: true });
+}
+const restart = () => { if (!clip) return; if (clip.loop) { player.currentTime = clip.start || 0; player.play().catch(() => {}); } else { player.pause(); clip = null; } };
+player.addEventListener('timeupdate', () => { if (clip?.end && player.currentTime >= clip.end) restart(); });
+player.addEventListener('ended', restart);
+
+$('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remove(); document.documentElement.requestFullscreen?.().catch(() => {}); });
+
+/* ---------- beeld ---------- */
+const photoOf = (tid, seed) => { const p = Object.values(pub.photos?.[tid] || {}); return p.length ? p[hash(seed + tid) % p.length] : null; };
+const face = (tid, seed) => { const src = photoOf(tid, seed); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
+const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr} <small>van ${q.inRound}</small></div>`;
+
+function rankHtml(final) {
+  const r = ranking(pub.teams, pub.scores), n = r.length;
+  return `<div class="standings ${final ? 'final' : ''}">
+    <h1>${final ? 'De eindstand' : `Tussenstand na ronde ${pub.q?.round ?? ''}`}</h1>
+    <ol>${r.map((t, i) => `<li class="${i === 0 ? 'first' : i === n - 1 && n > 1 ? 'last' : ''}" style="animation-delay:${(n - 1 - i) * (final ? 2 : 1.1)}s">
+      <span class="pos">${i + 1}</span>${face(t.id, 'rank')}
+      <span class="who"><b>${esc(teamName(t))}</b><small>${i === 0 ? (final ? 'DE SLIMSTE OLIEBOL' : 'Voorlopig de slimste oliebol') : i === n - 1 && n > 1 ? pick(LAST_PLACE, t.id + (pub.q?.round || '')) : esc(t.members || '')}</small></span>
+      ${final ? '' : `<span class="delta">+${fmtPts(t.round)}</span>`}<span class="pts">${fmtPts(t.total)}</span></li>`).join('')}</ol></div>`;
+}
+
+function view() {
+  const ph = pub.state?.phase || 'lobby', q = pub.q, teams = sortTeams(pub.teams), rv = pub.reveal;
+  if (pub.meta?.started && ph === 'round') return `<div class="roundcard"><p class="jury">De Slimste Oliebol</p><h1>Ronde <em>${pub.state.round}</em></h1><div class="worth">${pub.state.count} vragen</div></div>`;
+  if (!pub.meta?.started || ph === 'lobby' || !q) return `<div class="lobby">
+      <div class="hero">${OLIEBOL}</div><h1>De Slimste <em>Oliebol</em></h1>
+      <p class="tagline">${pub.meta?.started ? 'De eerste vraag komt eraan. Zweethanden mogen.' : 'Wie is straks de slimste? En vooral: wie niet?'}</p>
+      <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby')}<b>${esc(teamName(t))}</b><small>${esc([t.captain && '★ ' + t.captain, t.members].filter(Boolean).join(' · '))}</small></div>`).join('')}</div></div>`;
+  if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}">
+      ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
+      <h1>${esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
+      <div class="worth">${fmtPts(q.points)}${q.textB ? ' + ' + fmtPts(q.pointsB) : ''} punt${q.points === 1 && !q.textB ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div>
+      ${ph === 'closed' ? '<div class="stopstamp">STOP!</div><p class="jury">De jury beraadt zich. Smeekbedes worden genegeerd.</p>' : ''}</div>`;
+  if (ph === 'answer' && rv) {
+    const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
+    return `<div class="answer">${qhead(q)}<p class="qsmall">${esc(q.text)}</p>
+      <h1>${esc(rv.answer)}</h1>${rv.answerB ? `<h2><span>B</span>${esc(rv.answerB)}</h2>` : ''}
+      <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id)}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">${pick(NOBODY, q.id)}</p>`}</div>
+      ${good.length ? `<p class="jury">${pick(PRAISE, q.id)}</p>` : ''}</div>`;
+  }
+  if (ph === 'wrong' && rv) {
+    const bad = teams.filter(t => { const r = rv.results?.[t.id]; return r && (!r.okA || (q.textB && !r.okB)); });
+    return `<div class="wrong"><h1>De wand der schande</h1><p class="qsmall">Het was dus: <b>${esc(rv.answer)}${rv.answerB ? ' / ' + esc(rv.answerB) : ''}</b></p>
+      <div class="shame">${bad.length ? bad.map((t, i) => { const r = rv.results[t.id]; const said = [!r.okA ? r.a : null, q.textB && !r.okB ? r.b : null].filter(x => x !== null); const empty = said.every(s => !s);
+        return `<div class="scard" style="animation-delay:${i * 0.9}s;--tilt:${(hash(t.id + q.id) % 7) - 3}deg">${face(t.id, q.id + 'w')}
+          <div><b>${esc(t.captain ? t.captain + " van " + teamName(t) : teamName(t))},</b><span class="serious">${empty ? "waar is je antwoord?" : pick(SERIOUS, t.id + q.id)}</span><q>${empty ? "…" : esc(said.filter(Boolean).join(" / "))}</q><small>${pick(empty ? ROAST_EMPTY : ROAST_WRONG, q.id + t.id)}</small></div></div>`; }).join('')
+        : '<p class="nobody">Niemand fout?! Verdacht. De jury controleert de telefoons.</p>'}</div></div>`;
+  }
+  if (ph === 'drum') return `<div class="drum"><div class="drums">🥁</div><h1>Tromgeroffel…</h1><p class="jury">Wie staat er voor? En wie moet zich schamen?</p></div>`;
+  if (ph === 'standings') return rankHtml(false);
+  if (ph === 'final') return rankHtml(true) + '<div class="fireworks"><i></i><i></i><i></i><i></i><i></i></div>';
+  return '';
+}
+
+function stripHtml() {
+  const q = pub.q, ph = pub.state?.phase;
+  if (!['round', 'question', 'closed'].includes(ph)) return '';
+  return sortTeams(pub.teams).map(t => {
+    const a = ph === 'question' && q ? pub.answers?.[q.id]?.[t.id] : null, on = isAlive(t.id);
+    return `<span class="chip ${!on ? 'off' : a?.sent ? 'in' : (a?.a || a?.b) ? 'busy' : ''}"><i></i><b>${esc(teamName(t))}</b><em>${!on ? 'niet in de app' : a?.sent ? '✓' : (a?.a || a?.b) ? '…' : ''}</em></span>`;
+  }).join('');
+}
+
+// Een team is "alive" als de captain-app korter dan 12 s geleden een hartslag stuurde.
+const seen = {}, beat = {};
+function trackAlive() {
+  for (const [tid, v] of Object.entries(pub.alive || {})) if (beat[tid] !== v) { beat[tid] = v; seen[tid] = v ? Date.now() : 0; }
+}
+const isAlive = tid => Date.now() - (seen[tid] || 0) < 12000;
+setInterval(() => setHtml(strip, stripHtml()), 2000);
+
+let lastPhase = null, lastMusic = 0;
+function render() {
+  const ph = pub.state?.phase || 'lobby';
+  document.body.dataset.phase = ph;
+  trackAlive();
+  setHtml(stage, view()); setHtml(strip, stripHtml());
+  if (ph !== lastPhase) {
+    if (ph === 'drum') startDrum(); else if (lastPhase === 'drum') { stopDrum(); crash(); }
+    lastPhase = ph;
+  }
+  if (pub.music && pub.music.n !== lastMusic) { lastMusic = pub.music.n; music(pub.music); }
+}
+
+store.on(`pub/${gid}`, v => { pub = v || {}; render(); });

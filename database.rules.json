@@ -1,0 +1,6 @@
+{
+  "rules": {
+    "pub": { "$g": { ".read": true, ".write": true } },
+    "secret": { "$g": { "$k": { ".read": true, ".write": true } } }
+  }
+}
