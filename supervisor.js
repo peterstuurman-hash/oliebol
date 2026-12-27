@@ -16,7 +16,20 @@ $('#logo').innerHTML = OLIEBOL;
 $('#mode').textContent = store.mode === 'demo' ? 'supervisor · DEMOMODUS' : 'supervisor · online';
 
 const base = location.href.replace(/[^/]*$/, '').split('?')[0];
-const teamLink = tid => `${base}team.html?g=${gid}&t=${tid}`;
+const teamLink = (tid, code = st.pub.teams?.[tid]?.code) => `${base}team.html?g=${gid}&t=${tid}${code ? '&c=' + code : ''}`;
+// knoppen om een link (opnieuw) te sturen, te vernieuwen of een toestel vrij te geven
+function linkTools(t) {
+  const link = teamLink(t.id), who = t.captain || 'captain';
+  const wa = 'https://wa.me/?text=' + encodeURIComponent(`Jouw link voor De Paco Ciao Kwis: ${link}`);
+  const tried = st.pub.blocked?.[t.id];
+  return `<div class="row">
+      <button data-act="copy" data-v="${esc(link)}">Kopieer link voor ${esc(who)}</button>
+      <a class="btn" target="_blank" rel="noopener" href="${esc(wa)}">WhatsApp</a>
+      <button class="ghost" data-act="newlink" data-tid="${t.id}">Nieuwe link</button>
+      ${t.dev ? `<button class="ghost" data-act="release" data-tid="${t.id}">Toestel vrijgeven</button>` : ''}
+    </div>
+    <p class="devstate ${tried ? 'warn' : ''}">${t.dev ? 'Gekoppeld aan één toestel.' : 'Nog geen toestel gekoppeld.'}${tried ? ' ⚠ Een tweede toestel probeerde mee te doen en is geweigerd.' : ''}</p>`;
+}
 const screenLink = `${base}scherm.html?g=${gid}`;
 
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2200); };
@@ -135,9 +148,9 @@ function setupHtml() {
         </div>
         <input data-field="captain" data-tid="${t.id}" value="${esc(t.captain || '')}" placeholder="Naam van de teamcaptain">
         <input data-field="members" data-tid="${t.id}" value="${esc(t.members || '')}" placeholder="Namen van de overige teamleden">
+        ${linkTools(t)}
         <div class="row">
-          <button data-act="copy" data-v="${esc(teamLink(t.id))}">Kopieer link voor ${esc(t.captain || 'captain')}</button>
-          <label class="btn">📷 Foto<input type="file" accept="image/*" capture="environment" data-photo="${t.id}" hidden></label>
+          <label class="btn">📷 Reservefoto<input type="file" accept="image/*" capture="environment" data-photo="${t.id}" hidden></label>
         </div>
         <div class="thumbs">${Object.entries(st.pub.photos?.[t.id] || {}).map(([pid, src]) => `<span><img src="${src}" alt=""><button data-act="delphoto" data-tid="${t.id}" data-pid="${pid}">✕</button></span>`).join('')}</div>
       </div>`).join('')}
@@ -200,6 +213,22 @@ function gameHtml() {
       ${musicHtml(cur)}</section>` : '';
   const rank = () => `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(pub.teams, pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>`;
 
+  return gamePhaseHtml({ phase, cur, next, nextBtn, after, qbox, rank }) + helpHtml(phase, cur);
+}
+
+// vangnet: een stap terug, en links opnieuw sturen tijdens het spel
+function helpHtml(phase, cur) {
+  const back = !cur ? '' : phase === 'closed' ? 'Stap terug: heropen de vraag (STOP was te vroeg)'
+    : phase === 'answer' ? 'Stap terug: opnieuw keuren (antwoord weer verbergen)'
+    : phase === 'wrong' ? 'Stap terug: naar het goede antwoord' : '';
+  return `${back ? `<section class="card center"><button class="ghost wide" data-act="back">↩ ${back}</button></section>` : ''}
+    <section class="card"><h2>Links en toestellen</h2>
+      <p class="hint">Link kwijt? Stuur hem opnieuw. Met <b>Nieuwe link</b> vervalt de oude link meteen en kan een ander toestel het team overnemen.</p>
+      ${teams().map(t => `<div class="team"><div class="jteam">${esc(teamName(t))}</div>${linkTools(t)}</div>`).join('')}
+    </section>`;
+}
+
+function gamePhaseHtml({ phase, cur, next, nextBtn, after, qbox, rank }) {
   if (phase === 'lobby' || phase === 'round' || !cur) return `<section class="card center">${nextBtn}</section>${rank()}`;
   if (phase === 'question') return `${qbox}<section class="card"><h2>Binnenkomende antwoorden</h2>
       ${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live"><span>${esc(teamName(t))}</span><i>${esc([a.a, a.b].filter(Boolean).join(' / ')) || '…'}</i>${a.sent ? '<b class="tag goed">verstuurd</b>' : ''}</div>`; }).join('')}
@@ -249,6 +278,31 @@ const acts = {
   play() { const q = st.sec.questions[st.pub.q.id]; store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
+  async newlink(d) {
+    if (!confirm('Nieuwe link maken? De oude link werkt dan direct niet meer en het gekoppelde toestel wordt losgemaakt.')) return;
+    const code = rid(6);
+    await store.update(P, { [`teams/${d.tid}/code`]: code, [`teams/${d.tid}/dev`]: null, [`blocked/${d.tid}`]: null });
+    acts.copy({ v: teamLink(d.tid, code) });
+  },
+  async release(d) {
+    if (!confirm('Toestel vrijgeven? Het eerstvolgende toestel dat de link opent speelt voor dit team.')) return;
+    await store.update(P, { [`teams/${d.tid}/dev`]: null, [`blocked/${d.tid}`]: null }); toast('Toestel vrijgegeven');
+  },
+  async back() {
+    const phase = st.pub.state?.phase, q = st.sec.questions?.[st.pub.q?.id]; if (!q) return;
+    if (phase === 'closed') {
+      if (!confirm('De vraag heropenen? Teams kunnen weer typen. Wat al gekeurd is vervalt.')) return;
+      await store.set(`${S}/judg/${q.id}`, null);
+      return setPhase('question');
+    }
+    if (phase === 'answer') {
+      if (!confirm('Terug naar keuren? Het antwoord verdwijnt van het scherm en de punten van deze vraag worden teruggedraaid.')) return;
+      const done = Object.keys(st.sec.done || {}).filter(id => id !== q.id);
+      await store.set(`${S}/done/${q.id}`, null);
+      return store.update(P, { reveal: null, scores: calcScores(done, q.round), state: { phase: 'closed', n: Date.now() } });
+    }
+    if (phase === 'wrong') return setPhase('answer');
+  },
   judge(d) { store.set(`${S}/judg/${st.pub.q.id}/${d.tid}/${d.p}`, d.v === '1'); },
   auto() {
     const q = st.sec.questions[st.pub.q.id], up = {};

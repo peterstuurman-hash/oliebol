@@ -172,3 +172,17 @@ ROAST_EMPTY.push(
   'Slapen jullie daar of zo?',
   'Zelfs een fout antwoord was beter geweest dan dit.',
 );
+
+/* ---------- teamfoto's: de captain maakt er drie ---------- */
+export const MOODS = [
+  { key: 'blij', label: 'Juichend', hint: 'Alsof jullie net gewonnen hebben.' },
+  { key: 'sip', label: 'Verdrietig', hint: 'Alsof alles fout was. Dat komt nog.' },
+  { key: 'boos', label: 'Boos', hint: 'Alsof de jury jullie heeft bestolen.' },
+];
+export async function photoUrl(file) {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 720 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = bmp.width * s; c.height = bmp.height * s;
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.72);
+}

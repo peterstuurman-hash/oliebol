@@ -1,29 +1,43 @@
-import { params, $, esc, createStore, setHtml, pick, fmtPts, teamName, OLIEBOL, ROAST_WRONG, ROAST_EMPTY, PRAISE, TEAM_WAIT } from './common.js';
+import { params, $, esc, rid, createStore, setHtml, pick, fmtPts, teamName, OLIEBOL, ROAST_WRONG, ROAST_EMPTY, PRAISE, TEAM_WAIT, MOODS, photoUrl } from './common.js';
 
-const gid = params.get('g'), tid = params.get('t');
+const gid = params.get('g'), tid = params.get('t'), code = params.get('c') || '';
+// elk toestel krijgt een eigen kenmerk: per team mag er maar één toestel meespelen
+let dev = localStorage.getItem('paco-dev'); if (!dev) { dev = rid(10); localStorage.setItem('paco-dev', dev); }
+let refused = false;
+const linkOk = () => !!st.team && (st.team.code || '') === code;
+const active = () => linkOk() && st.team.dev === dev;
 const app = $('#app');
 $('#logo').innerHTML = OLIEBOL;
 const store = await createStore();
 const P = `pub/${gid}`;
-const st = { meta: null, team: undefined, q: null, state: null, reveal: null, scores: null, mine: {} };
+const st = { photos: {}, meta: null, team: undefined, q: null, state: null, reveal: null, scores: null, mine: {} };
 let draft = { a: '', b: '' }, draftQ = null, unsubAns = null, timer = null;
 
 const phase = () => st.state?.phase || 'lobby';
 const sent = () => !!st.mine?.sent;
-const save = extra => { if (!st.q) return; store.update(`${P}/answers/${st.q.id}/${tid}`, { a: draft.a.trim(), b: draft.b.trim(), ...extra }); };
+const save = extra => { if (!st.q || !active()) return; store.update(`${P}/answers/${st.q.id}/${tid}`, { a: draft.a.trim(), b: draft.b.trim(), ...extra }); };
+
+function photosHtml() {
+  const n = MOODS.filter(m => st.photos?.[m.key]).length;
+  return `<section class="card"><h2>Teamfoto's <span class="count">${n}/3</span></h2>
+    <div class="moods">${MOODS.map(m => `<label class="mood ${st.photos?.[m.key] ? 'done' : ''}">${st.photos?.[m.key] ? `<img src="${st.photos[m.key]}" alt="">` : '<span class="cam">📷</span>'}<b>${m.label}</b><input type="file" accept="image/*" capture="user" data-mood="${m.key}" hidden></label>`).join('')}</div></section>`;
+}
 
 function view() {
   if (!gid || !tid || st.team === null) return `<section class="card center"><h2>Deze link klopt niet</h2><p>Vraag de quizmaster om een nieuwe link.</p></section>`;
   if (st.team === undefined) return `<section class="card center"><p>Even laden…</p></section>`;
+  if (!linkOk()) return `<section class="card center"><h2>Deze link is vervallen</h2><p>Er is een nieuwe link gemaakt voor dit team. Vraag de quizmaster om de nieuwe link.</p></section>`;
+  if (st.team.dev && st.team.dev !== dev) return `<section class="card center"><h2>Dit team speelt al op een ander toestel</h2><p>Per team doet één toestel mee. Is dat toestel kwijt of leeg? Vraag de quizmaster om het vrij te geven.</p></section>`;
+  if (!st.team.dev) return refused ? `<section class="card center"><h2>Het toestel is vrijgegeven</h2><button class="big go" data-act="claim">Speel op dit toestel</button></section>` : `<section class="card center"><p>Even laden…</p></section>`;
   const q = st.q, ph = phase();
   if (!st.meta?.started) return `<section class="card center">
       <h2>Welkom, ${esc(st.team.captain || 'captain')}!</h2>
       <p>Jij bent de teamcaptain. ${st.team.members ? 'Jouw team: <b>' + esc(st.team.members) + '</b>' : 'De quizmaster deelt de teams in.'}</p>
       <label class="field">Kies een teamnaam<input id="name" maxlength="28" value="${esc(st.team.name || '')}" placeholder="Bijv. De Vuurpijlen"></label>
       <button class="big go" data-act="name">Opslaan</button>
-      <p class="hint">Je kunt de naam wijzigen tot het spel start. Kies wijs: hij komt groot in beeld.</p></section>`;
-  if (ph === 'round') return `<section class="card center"><p class="qmeta">Daar gaan we</p><p class="pos">Ronde ${st.state.round}</p><p>${st.state.count} vragen. Telefoon in de aanslag.</p></section>`;
-  if (ph === 'lobby' || !q) return `<section class="card center"><h2>Het spel is begonnen</h2><p>Wacht op de eerste vraag. ${pick(TEAM_WAIT, tid)}</p></section>`;
+      <p class="hint">Je kunt de naam wijzigen tot het spel start. Kies wijs: hij komt groot in beeld.</p></section>${photosHtml()}`;
+  if (ph === 'round') return `<section class="card center"><p class="qmeta">Daar gaan we</p><p class="pos">Ronde ${st.state.round}</p><p>${st.state.count} vragen. Telefoon in de aanslag.</p></section>${MOODS.every(m => st.photos?.[m.key]) ? '' : photosHtml()}`;
+  if (ph === 'lobby' || !q) return `<section class="card center"><h2>Het spel is begonnen</h2><p>Wacht op de eerste vraag. ${pick(TEAM_WAIT, tid)}</p></section>${photosHtml()}`;
   const head = `<div class="qmeta">Ronde ${q.round} · vraag ${q.nr} van ${q.inRound}</div>`;
   if (ph === 'question' && !sent()) {
     const mode = q.type === 'benadering' ? 'inputmode="decimal"' : '';
@@ -70,18 +84,27 @@ app.addEventListener('input', e => {
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'name') $('[data-act=name]').click(); });
 app.addEventListener('click', e => {
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'name') { const v = $('#name').value.trim(); if (v) store.set(`${P}/teams/${tid}/name`, v); e.target.textContent = 'Opgeslagen ✓'; }
+  if (act === 'claim') { refused = false; store.set(`${P}/teams/${tid}/dev`, dev); }
+  if (act === 'name' && active()) { const v = $('#name').value.trim(); if (v) store.set(`${P}/teams/${tid}/name`, v); e.target.textContent = 'Opgeslagen ✓'; }
   if (act === 'send') { clearTimeout(timer); save({ sent: true }); }
 });
 
 // hartslag: laat het grote scherm zien dat deze captain in de app zit
-const pulse = () => { if (gid && tid && st.team) store.set(`${P}/alive/${tid}`, document.visibilityState === 'visible' ? Date.now() : 0); };
+const pulse = () => { if (gid && tid && active()) store.set(`${P}/alive/${tid}`, document.visibilityState === 'visible' ? Date.now() : 0); };
 setInterval(pulse, 5000); setTimeout(pulse, 1200);
 document.addEventListener('visibilitychange', pulse);
-addEventListener('pagehide', () => { if (gid && tid && st.team) store.set(`${P}/alive/${tid}`, 0); });
+addEventListener('pagehide', () => { if (gid && tid && active()) store.set(`${P}/alive/${tid}`, 0); });
 
 store.on(`${P}/meta`, v => { st.meta = v; render(); });
-store.on(`${P}/teams/${tid}`, v => { st.team = v; render(); });
+store.on(`${P}/teams/${tid}`, v => {
+  st.team = v;
+  if (v && linkOk()) {
+    if (v.dev === dev) refused = false;
+    else if (!v.dev && !refused) store.set(`${P}/teams/${tid}/dev`, dev);
+    else if (v.dev && !refused) { refused = true; store.set(`${P}/blocked/${tid}`, Date.now()); }
+  }
+  render();
+});
 store.on(`${P}/reveal`, v => { st.reveal = v; render(); });
 store.on(`${P}/scores`, v => { st.scores = v; render(); });
 store.on(`${P}/q`, v => {
@@ -95,6 +118,16 @@ store.on(`${P}/q`, v => {
 });
 store.on(`${P}/state`, v => {
   // bij STOP: wat er nu staat is het antwoord
-  if (v?.phase === 'closed' && phase() === 'question' && !sent()) { clearTimeout(timer); save(); st.mine = { ...st.mine, a: draft.a.trim(), b: draft.b.trim() }; }
+  if (v?.phase === 'closed' && phase() === 'question' && !sent() && active()) { clearTimeout(timer); save(); st.mine = { ...st.mine, a: draft.a.trim(), b: draft.b.trim() }; }
   st.state = v; render();
+});
+
+// de captain maakt zelf de drie teamfoto's
+store.on(`${P}/photos/${tid}`, v => { st.photos = v || {}; render(); });
+app.addEventListener('change', async e => {
+  const mood = e.target.dataset?.mood, file = e.target.files?.[0];
+  if (!mood || !file || !active()) return;
+  const lab = e.target.closest('.mood'); lab?.classList.add('busy');
+  try { await store.set(`${P}/photos/${tid}/${mood}`, await photoUrl(file)); }
+  catch { lab?.classList.remove('busy'); alert('De foto lukte niet. Probeer het nog een keer.'); }
 });
