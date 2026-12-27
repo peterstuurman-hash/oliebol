@@ -5,7 +5,7 @@ $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=
 $l = [System.Net.HttpListener]::new()
 $l.Prefixes.Add("http://localhost:$Port/")
 $l.Start()
-Write-Host "De Slimste Oliebol draait op http://localhost:$Port/supervisor.html"
+Write-Host "De Paco Ciao Kwis draait op http://localhost:$Port/supervisor.html"
 while ($l.IsListening) {
   $c = $l.GetContext()
   try {

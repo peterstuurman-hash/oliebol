@@ -264,3 +264,98 @@ body[data-phase=question] #stage, body[data-phase=closed] #stage, body[data-phas
 .chip.off { flex-wrap: wrap; row-gap: .2vh; } .chip.off em { flex-basis: 100%; padding-left: 2.4vh; }
 .scard .serious { display: block; font-weight: 900; font-size: 2.1vh; color: var(--night); margin-bottom: .4vh; }
 .scard b { text-transform: none; letter-spacing: 0; font-size: 2.3vh; }
+
+/* =====================================================================
+   PACO CIAO THEMA — op basis van het eigen design pack:
+   zwart, crème, bordeauxrode muur, houten lijsten, Alumni Sans + Literata
+   ===================================================================== */
+@font-face { font-family: 'Alumni Sans'; src: url('alumnisans-bold.woff') format('woff'); font-weight: 700; }
+:root {
+  --night: #0f0d0c; --night2: #1f1c19; --card: #1a1715; --line: #3d342d;
+  --gold: #d2a467; --sugar: #FCF1E1; --pink: #f2a3bd; --green: #A9BC7A; --red: #F0937E; --wall: #6b1d23; --wall2: #4a1217;
+  --display: 'Alumni Sans', 'Arial Narrow', Impact, sans-serif;
+}
+body { font-family: 'Literata', Georgia, serif; background: var(--night); }
+h1, h2, .big, .nr, .brand b, #score, .pos, .pts, .ab, .scard q, .gcard em { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+
+/* telefoon */
+.top { background: #000; border-bottom: 1px solid var(--sugar); }
+.brand b { color: var(--sugar); font-size: 24px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 4px; }
+.card h2 { color: var(--sugar); font-size: 30px; line-height: 1; }
+input { background: #141312; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; }
+input:focus { border-color: var(--sugar); }
+button, .btn { background: var(--night2); border: 1px solid var(--line); border-radius: 2px; font-family: inherit; }
+nav button { border-radius: 2px; border-width: 1px; }
+nav button.on, .go { background: #F6EEE3; border-color: #F6EEE3; color: #000; }
+.big { font-size: 34px; padding: 14px; border-radius: 2px; box-shadow: none; line-height: 1; }
+.stop { background: var(--red); color: #000; font-size: 64px; }
+.drum { background: var(--wall); color: var(--sugar); border-color: var(--wall); }
+.shame { background: var(--pink); color: #000; border-color: var(--pink); }
+.nr { background: var(--sugar); color: #000; border-radius: 0; font-size: 22px; }
+.qmeta { color: var(--gold); font-family: var(--display); font-size: 18px; letter-spacing: .14em; }
+.qtext { font-weight: 400; font-size: 21px; }
+.qtext.sub, .jteam, .given, .rank li b, .pos { color: var(--gold); }
+.tag { border-radius: 2px; font-family: 'Literata', serif; }
+.tag.goed { color: #1c2408; } .tag.bijna { background: var(--gold); color: #000; } .tag.fout { color: #000; }
+.jbtn button { border-radius: 2px; border-width: 1px; }
+.thumbs img { border-radius: 0; border: 3px solid var(--gold); }
+#toast { background: var(--sugar); color: #000; border-radius: 2px; }
+.card.win h2 { color: var(--green); font-size: 54px; } .card.lose h2 { color: var(--red); font-size: 54px; }
+.stoptxt { font-size: 90px !important; }
+.card .pos { font-size: 90px; }
+
+/* groot scherm: de bordeauxrode muur met lijsten */
+body.screen { background: radial-gradient(120% 90% at 50% 20%, var(--wall) 0%, var(--wall2) 75%, #2b0a0d 100%); }
+.sky { display: none; }
+body.screen::after { height: 2.2vh; background: #1a0f0a; box-shadow: 0 -.3vh 0 #3a2418; }
+.screen h1 { font-size: 13vh; line-height: .92; text-shadow: none; color: var(--sugar); }
+.screen .qmeta { font-size: 3.6vh; color: var(--gold); margin-bottom: 2vh; }
+.jury, .tagline, .qsmall { font-style: italic; }
+/* lijst = foto of kaart in een houten lijst met passe-partout */
+.face { border-radius: 0; border: .9vh solid var(--gold); outline: .2vh solid #7a5a30; outline-offset: -.9vh; background: var(--sugar); box-shadow: 0 1.2vh 2vh #0009; width: 12vh; height: 12vh; }
+.tcard, .standings li, .chip { background: var(--sugar); color: #000; border: .7vh solid var(--gold); border-radius: 0; box-shadow: 0 1.2vh 2.2vh #0009, inset 0 0 0 .2vh #7a5a30; backdrop-filter: none; }
+.tcard b { color: #000; font-family: var(--display); font-size: 4vh; text-transform: uppercase; line-height: 1; }
+.tcard small { color: #4a3f36; opacity: 1; }
+.lobby .hero { width: 34vh; height: 22vh; animation: none; }
+.lobby .hero img { width: 100%; height: 100%; object-fit: cover; filter: invert(1); mix-blend-mode: screen; }
+.lobby h1 { font-size: 17vh; } .lobby h1 em { color: var(--gold); }
+body:not([data-phase=lobby]) #stamp, body[data-phase=lobby] #stamp { display: grid; }
+.question h1 { background: var(--sugar); color: #000; border: 1.2vh solid var(--gold); border-radius: 0; padding: 5vh 4vw; box-shadow: 0 2vh 4vh #000a, inset 0 0 0 .3vh #7a5a30; font-size: 11vh; }
+.question h2, .answer h2 { font-size: 7vh; color: var(--sugar); }
+.question h2 span, .answer h2 span { background: var(--gold); color: #000; border-radius: 0; }
+.worth { background: #000; color: var(--sugar); border-radius: 0; transform: none; box-shadow: none; font-family: var(--display); font-size: 3.6vh; text-transform: uppercase; letter-spacing: .08em; }
+.note { color: var(--sugar); }
+.stopstamp { color: var(--red); border-color: var(--red); border-radius: 0; background: #2b0a0de6; }
+.answer h1 { font-size: 20vh; color: var(--sugar); }
+.gcard b { font-family: var(--display); font-size: 3.6vh; text-transform: uppercase; }
+.gcard em { color: var(--green); font-size: 5vh; }
+.gcard .face { border-color: var(--gold); }
+.nobody { color: var(--pink); font-family: var(--display); font-size: 6.5vh; text-transform: uppercase; line-height: 1; font-style: normal; }
+.wrong h1 { color: var(--sugar); transform: none; font-size: 12vh; }
+.scard { border-radius: 0; border: .9vh solid var(--gold); box-shadow: 0 1.4vh 2.4vh #000a, inset 0 0 0 .2vh #7a5a30; background: var(--sugar); }
+.scard b { color: #000; font-family: 'Literata', serif; }
+.scard q { color: var(--wall); font-size: 5.4vh; line-height: .95; }
+.scard .face { border-color: #1a0f0a; outline-color: #000; }
+.drum h1 { color: var(--sugar); }
+.standings h1 { color: var(--sugar); font-size: 9vh; }
+.standings .pos { color: #000; font-size: 6.5vh; } .standings .pts { color: #000; font-size: 7vh; text-shadow: none; }
+.who b { font-family: var(--display); text-transform: uppercase; font-size: 4.6vh; line-height: 1; }
+.who small { color: #4a3f36; opacity: 1; }
+.delta { color: #4f6a1c; }
+.standings li.first { background: #000; color: var(--sugar); border-color: var(--gold); box-shadow: 0 1.4vh 3vh #000c; }
+.standings li.first .pos, .standings li.first .pts { color: var(--gold); }
+.standings li.first .who small { color: var(--gold); }
+.standings li.first .delta { color: var(--green); }
+.standings li.last { border-color: #1a0f0a; } .standings li.last .who small { color: var(--wall); }
+.roundcard h1 { font-size: min(44vh, 26vw); } .roundcard h1 em { color: var(--gold); }
+.roundcard .jury { color: var(--gold); font-style: normal; font-family: var(--display); font-size: 4vh; }
+.chip { padding: .8vh .8vw; font-family: 'Literata', serif; font-size: 2vh; border-width: .5vh; }
+.chip i { background: #4f8a2a; box-shadow: none; } .chip.off { border-color: #1a0f0a; background: #e7d9c5; opacity: 1; } .chip.off i { background: #c0392b; box-shadow: none; } .chip.off em { color: #c0392b; }
+.chip.in { background: var(--green); }
+.fireworks i { color: var(--gold); }
+#stamp span { color: var(--sugar); border-color: var(--sugar); }
+#gate { background: #000000f2; } .gatebox h1 { color: var(--sugar); font-size: 60px; }
+.wrong .shame { background: none; border: 0; color: inherit; }
+.wrong h1 { font-size: 10vh; margin-top: 2vh; }
+body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phase=final] #stage { padding-right: 14vw; padding-left: 14vw; }

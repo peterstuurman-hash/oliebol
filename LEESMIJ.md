@@ -1,4 +1,4 @@
-# De Slimste Oliebol
+# De Paco Ciao Kwis
 
 Drie pagina's:
 
