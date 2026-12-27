@@ -359,3 +359,7 @@ body:not([data-phase=lobby]) #stamp, body[data-phase=lobby] #stamp { display: gr
 .wrong .shame { background: none; border: 0; color: inherit; }
 .wrong h1 { font-size: 10vh; margin-top: 2vh; }
 body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phase=final] #stage { padding-right: 14vw; padding-left: 14vw; }
+#stamp #klok { font-family: var(--display); font-weight: 700; font-size: 4.2vh; letter-spacing: .06em; line-height: 1; font-variant-numeric: tabular-nums; padding-top: .9vh; min-width: 15vh; text-align: center; white-space: nowrap; }
+#stamp #klok i { font-style: normal; color: var(--gold); }
+#stamp #klok.spannend { color: var(--red); }
+#stamp #klok.klaar { color: var(--gold); font-size: 3.2vh; }
