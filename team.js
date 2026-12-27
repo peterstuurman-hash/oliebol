@@ -20,7 +20,7 @@ const save = extra => { if (!st.q || !active()) return; store.update(`${P}/answe
 function photosHtml() {
   const n = MOODS.filter(m => st.photos?.[m.key]).length;
   return `<section class="card"><h2>Teamfoto's <span class="count">${n}/3</span></h2>
-    <div class="moods">${MOODS.map(m => `<label class="mood ${st.photos?.[m.key] ? 'done' : ''}">${st.photos?.[m.key] ? `<img src="${st.photos[m.key]}" alt="">` : '<span class="cam">📷</span>'}<b>${m.label}</b><input type="file" accept="image/*" capture="user" data-mood="${m.key}" hidden></label>`).join('')}</div></section>`;
+    <div class="moods">${MOODS.map(m => `<label class="mood ${st.photos?.[m.key] ? 'done' : ''}">${st.photos?.[m.key] ? `<img src="${st.photos[m.key]}" alt="">` : '<span class="cam">📷</span>'}<b>${m.label}</b>${st.photos?.[m.key] ? `<small>${st.ok?.[m.key] ? '✓ goedgekeurd' : 'wacht op jury'}</small>` : ''}<input type="file" accept="image/*" capture="user" data-mood="${m.key}" hidden></label>`).join('')}</div></section>`;
 }
 
 function view() {
@@ -128,6 +128,7 @@ app.addEventListener('change', async e => {
   const mood = e.target.dataset?.mood, file = e.target.files?.[0];
   if (!mood || !file || !active()) return;
   const lab = e.target.closest('.mood'); lab?.classList.add('busy');
-  try { await store.set(`${P}/photos/${tid}/${mood}`, await photoUrl(file)); }
+  try { await store.update(P, { [`photos/${tid}/${mood}`]: await photoUrl(file), [`photook/${tid}/${mood}`]: null }); }
   catch { lab?.classList.remove('busy'); alert('De foto lukte niet. Probeer het nog een keer.'); }
 });
+store.on(`${P}/photook/${tid}`, v => { st.ok = v || {}; render(); });

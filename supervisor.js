@@ -1,4 +1,4 @@
-import { params, $, esc, rid, setHtml, createStore, suggest, num, firstAnswer, sortTeams, teamName, ranking, fmtPts, OLIEBOL } from './common.js';
+import { params, $, esc, rid, setHtml, createStore, suggest, num, firstAnswer, sortTeams, teamName, ranking, fmtPts, OLIEBOL, MOODS } from './common.js';
 
 let gid = params.get('g'), key = params.get('k');
 if (!gid || !key) {
@@ -152,7 +152,10 @@ function setupHtml() {
         <div class="row">
           <label class="btn">📷 Reservefoto<input type="file" accept="image/*" capture="environment" data-photo="${t.id}" hidden></label>
         </div>
-        <div class="thumbs">${Object.entries(st.pub.photos?.[t.id] || {}).map(([pid, src]) => `<span><img src="${src}" alt=""><button data-act="delphoto" data-tid="${t.id}" data-pid="${pid}">✕</button></span>`).join('')}</div>
+        <div class="review">${MOODS.map(m => { const src = st.pub.photos?.[t.id]?.[m.key], ok = st.pub.photook?.[t.id]?.[m.key];
+          return `<div class="rv ${src ? (ok ? 'ok' : 'wait') : 'none'}"><b>${m.label}</b>${src ? `<img src="${src}" alt="">
+            <div class="jbtn"><button class="ok ${ok ? 'on' : ''}" data-act="okphoto" data-tid="${t.id}" data-pid="${m.key}" title="Goedkeuren">✓</button><button class="no" data-act="delphoto" data-tid="${t.id}" data-pid="${m.key}" title="Afkeuren en verwijderen">✕</button></div>` : '<span class="cam">nog geen foto</span>'}</div>`; }).join('')}</div>
+        <div class="thumbs">${Object.entries(st.pub.photos?.[t.id] || {}).filter(([pid]) => !MOODS.some(m => m.key === pid)).map(([pid, src]) => `<span><img src="${src}" alt=""><button data-act="delphoto" data-tid="${t.id}" data-pid="${pid}">✕</button></span>`).join('')}</div>
       </div>`).join('')}
     ${started ? '' : '<button data-act="addteam" class="wide">+ Team toevoegen</button>'}
   </section>
@@ -195,7 +198,13 @@ function judgeHtml(q) {
 function gameHtml() {
   const { pub, sec } = st, qs = questions(), phase = pub.state?.phase || 'lobby';
   if (!qs.length || !teams().length) return `<section class="card"><p>Voeg eerst teams en vragen toe bij <b>Voorbereiden</b>.</p></section>`;
-  if (!pub.meta?.started) return `<section class="card center"><p>${teams().length} teams, ${qs.length} vragen. Na de start kunnen captains hun teamnaam niet meer wijzigen.</p><button class="big go" data-act="start">Start het spel</button></section>`;
+  if (!pub.meta?.started) {
+    const todo = teams().map(t => ({ t, n: MOODS.filter(m => pub.photos?.[t.id]?.[m.key] && pub.photook?.[t.id]?.[m.key]).length })).filter(x => x.n < MOODS.length);
+    return `<section class="card center"><p>${teams().length} teams, ${qs.length} vragen. Na de start kunnen captains hun teamnaam niet meer wijzigen.</p>
+      ${todo.length ? `<p class="devstate warn">Nog niet alle foto's zijn goedgekeurd:<br>${todo.map(x => `${esc(teamName(x.t))}: ${x.n} van 3`).join('<br>')}</p><p class="hint">Keur de foto's bij <b>Voorbereiden</b>.</p>` : ''}
+      <button class="big go" data-act="start" ${todo.length ? 'disabled' : ''}>${todo.length ? 'Eerst alle foto\'s goedkeuren' : 'Start het spel'}</button>
+      ${todo.length ? '<button class="ghost wide" data-act="forcestart">Noodknop: toch starten zonder alle foto\'s</button>' : ''}</section>`;
+  }
   const cur = pub.q && sec.questions?.[pub.q.id], next = nextQ();
   const roundShown = phase === 'round' && pub.state.round === next?.round;
   const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
@@ -263,7 +272,9 @@ const acts = {
   async copy(d) { try { await navigator.clipboard.writeText(d.v); toast('Link gekopieerd'); } catch { prompt('Kopieer de link:', d.v); } },
   addteam() { const order = Math.max(0, ...teams().map(t => t.order || 0)) + 1; store.set(`${P}/teams/${rid(8)}`, { order, name: '', members: '' }); },
   delteam(d) { if (confirm('Dit team verwijderen?')) store.update(P, { [`teams/${d.tid}`]: null, [`photos/${d.tid}`]: null }); },
-  delphoto(d) { store.set(`${P}/photos/${d.tid}/${d.pid}`, null); },
+  delphoto(d) { store.update(P, { [`photos/${d.tid}/${d.pid}`]: null, [`photook/${d.tid}/${d.pid}`]: null }); },
+  okphoto(d) { store.set(`${P}/photook/${d.tid}/${d.pid}`, st.pub.photook?.[d.tid]?.[d.pid] ? null : true); },
+  forcestart() { if (confirm('Toch starten? Teams zonder goedgekeurde foto krijgen de mascotte in beeld.')) acts.start(); },
   template() { const ws = XLSX.utils.aoa_to_sheet([HEAD, ...DEMO]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, 'slimste-oliebol-vragen.xlsx'); },
   demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
   async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
