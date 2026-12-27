@@ -1,4 +1,4 @@
-import { params, $, esc, rid, setHtml, createStore, suggest, num, firstAnswer, sortTeams, teamName, ranking, fmtPts, OLIEBOL } from './common.js';
+import { params, $, esc, rid, setHtml, createStore, suggest, num, firstAnswer, sortTeams, teamName, ranking, fmtPts, OLIEBOL, MOODS } from './common.js';
 
 let gid = params.get('g'), key = params.get('k');
 if (!gid || !key) {
@@ -16,7 +16,20 @@ $('#logo').innerHTML = OLIEBOL;
 $('#mode').textContent = store.mode === 'demo' ? 'supervisor · DEMOMODUS' : 'supervisor · online';
 
 const base = location.href.replace(/[^/]*$/, '').split('?')[0];
-const teamLink = tid => `${base}team.html?g=${gid}&t=${tid}`;
+const teamLink = (tid, code = st.pub.teams?.[tid]?.code) => `${base}team.html?g=${gid}&t=${tid}${code ? '&c=' + code : ''}`;
+// knoppen om een link (opnieuw) te sturen, te vernieuwen of een toestel vrij te geven
+function linkTools(t) {
+  const link = teamLink(t.id), who = t.captain || 'captain';
+  const wa = 'https://wa.me/?text=' + encodeURIComponent(`Jouw link voor De Paco Ciao Kwis: ${link}`);
+  const tried = st.pub.blocked?.[t.id];
+  return `<div class="row">
+      <button data-act="copy" data-v="${esc(link)}">Kopieer link voor ${esc(who)}</button>
+      <a class="btn" target="_blank" rel="noopener" href="${esc(wa)}">WhatsApp</a>
+      <button class="ghost" data-act="newlink" data-tid="${t.id}">Nieuwe link</button>
+      ${t.dev ? `<button class="ghost" data-act="release" data-tid="${t.id}">Toestel vrijgeven</button>` : ''}
+    </div>
+    <p class="devstate ${tried ? 'warn' : ''}">${t.dev ? 'Gekoppeld aan één toestel.' : 'Nog geen toestel gekoppeld.'}${tried ? ' ⚠ Een tweede toestel probeerde mee te doen en is geweigerd.' : ''}</p>`;
+}
 const screenLink = `${base}scherm.html?g=${gid}`;
 
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2200); };
@@ -135,11 +148,14 @@ function setupHtml() {
         </div>
         <input data-field="captain" data-tid="${t.id}" value="${esc(t.captain || '')}" placeholder="Naam van de teamcaptain">
         <input data-field="members" data-tid="${t.id}" value="${esc(t.members || '')}" placeholder="Namen van de overige teamleden">
+        ${linkTools(t)}
         <div class="row">
-          <button data-act="copy" data-v="${esc(teamLink(t.id))}">Kopieer link voor ${esc(t.captain || 'captain')}</button>
-          <label class="btn">📷 Foto<input type="file" accept="image/*" capture="environment" data-photo="${t.id}" hidden></label>
+          <label class="btn">📷 Reservefoto<input type="file" accept="image/*" capture="environment" data-photo="${t.id}" hidden></label>
         </div>
-        <div class="thumbs">${Object.entries(st.pub.photos?.[t.id] || {}).map(([pid, src]) => `<span><img src="${src}" alt=""><button data-act="delphoto" data-tid="${t.id}" data-pid="${pid}">✕</button></span>`).join('')}</div>
+        <div class="review">${MOODS.map(m => { const src = st.pub.photos?.[t.id]?.[m.key], ok = st.pub.photook?.[t.id]?.[m.key];
+          return `<div class="rv ${src ? (ok ? 'ok' : 'wait') : 'none'}"><b>${m.label}</b>${src ? `<img src="${src}" alt="">
+            <div class="jbtn"><button class="ok ${ok ? 'on' : ''}" data-act="okphoto" data-tid="${t.id}" data-pid="${m.key}" title="Goedkeuren">✓</button><button class="no" data-act="delphoto" data-tid="${t.id}" data-pid="${m.key}" title="Afkeuren en verwijderen">✕</button></div>` : '<span class="cam">nog geen foto</span>'}</div>`; }).join('')}</div>
+        <div class="thumbs">${Object.entries(st.pub.photos?.[t.id] || {}).filter(([pid]) => !MOODS.some(m => m.key === pid)).map(([pid, src]) => `<span><img src="${src}" alt=""><button data-act="delphoto" data-tid="${t.id}" data-pid="${pid}">✕</button></span>`).join('')}</div>
       </div>`).join('')}
     ${started ? '' : '<button data-act="addteam" class="wide">+ Team toevoegen</button>'}
   </section>
@@ -182,7 +198,13 @@ function judgeHtml(q) {
 function gameHtml() {
   const { pub, sec } = st, qs = questions(), phase = pub.state?.phase || 'lobby';
   if (!qs.length || !teams().length) return `<section class="card"><p>Voeg eerst teams en vragen toe bij <b>Voorbereiden</b>.</p></section>`;
-  if (!pub.meta?.started) return `<section class="card center"><p>${teams().length} teams, ${qs.length} vragen. Na de start kunnen captains hun teamnaam niet meer wijzigen.</p><button class="big go" data-act="start">Start het spel</button></section>`;
+  if (!pub.meta?.started) {
+    const todo = teams().map(t => ({ t, n: MOODS.filter(m => pub.photos?.[t.id]?.[m.key] && pub.photook?.[t.id]?.[m.key]).length })).filter(x => x.n < MOODS.length);
+    return `<section class="card center"><p>${teams().length} teams, ${qs.length} vragen. Na de start kunnen captains hun teamnaam niet meer wijzigen.</p>
+      ${todo.length ? `<p class="devstate warn">Nog niet alle foto's zijn goedgekeurd:<br>${todo.map(x => `${esc(teamName(x.t))}: ${x.n} van 3`).join('<br>')}</p><p class="hint">Keur de foto's bij <b>Voorbereiden</b>.</p>` : ''}
+      <button class="big go" data-act="start" ${todo.length ? 'disabled' : ''}>${todo.length ? 'Eerst alle foto\'s goedkeuren' : 'Start het spel'}</button>
+      ${todo.length ? '<button class="ghost wide" data-act="forcestart">Noodknop: toch starten zonder alle foto\'s</button>' : ''}</section>`;
+  }
   const cur = pub.q && sec.questions?.[pub.q.id], next = nextQ();
   const roundShown = phase === 'round' && pub.state.round === next?.round;
   const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
@@ -200,6 +222,22 @@ function gameHtml() {
       ${musicHtml(cur)}</section>` : '';
   const rank = () => `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(pub.teams, pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>`;
 
+  return gamePhaseHtml({ phase, cur, next, nextBtn, after, qbox, rank }) + helpHtml(phase, cur);
+}
+
+// vangnet: een stap terug, en links opnieuw sturen tijdens het spel
+function helpHtml(phase, cur) {
+  const back = !cur ? '' : phase === 'closed' ? 'Stap terug: heropen de vraag (STOP was te vroeg)'
+    : phase === 'answer' ? 'Stap terug: opnieuw keuren (antwoord weer verbergen)'
+    : phase === 'wrong' ? 'Stap terug: naar het goede antwoord' : '';
+  return `${back ? `<section class="card center"><button class="ghost wide" data-act="back">↩ ${back}</button></section>` : ''}
+    <section class="card"><h2>Links en toestellen</h2>
+      <p class="hint">Link kwijt? Stuur hem opnieuw. Met <b>Nieuwe link</b> vervalt de oude link meteen en kan een ander toestel het team overnemen.</p>
+      ${teams().map(t => `<div class="team"><div class="jteam">${esc(teamName(t))}</div>${linkTools(t)}</div>`).join('')}
+    </section>`;
+}
+
+function gamePhaseHtml({ phase, cur, next, nextBtn, after, qbox, rank }) {
   if (phase === 'lobby' || phase === 'round' || !cur) return `<section class="card center">${nextBtn}</section>${rank()}`;
   if (phase === 'question') return `${qbox}<section class="card"><h2>Binnenkomende antwoorden</h2>
       ${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live"><span>${esc(teamName(t))}</span><i>${esc([a.a, a.b].filter(Boolean).join(' / ')) || '…'}</i>${a.sent ? '<b class="tag goed">verstuurd</b>' : ''}</div>`; }).join('')}
@@ -234,7 +272,9 @@ const acts = {
   async copy(d) { try { await navigator.clipboard.writeText(d.v); toast('Link gekopieerd'); } catch { prompt('Kopieer de link:', d.v); } },
   addteam() { const order = Math.max(0, ...teams().map(t => t.order || 0)) + 1; store.set(`${P}/teams/${rid(8)}`, { order, name: '', members: '' }); },
   delteam(d) { if (confirm('Dit team verwijderen?')) store.update(P, { [`teams/${d.tid}`]: null, [`photos/${d.tid}`]: null }); },
-  delphoto(d) { store.set(`${P}/photos/${d.tid}/${d.pid}`, null); },
+  delphoto(d) { store.update(P, { [`photos/${d.tid}/${d.pid}`]: null, [`photook/${d.tid}/${d.pid}`]: null }); },
+  okphoto(d) { store.set(`${P}/photook/${d.tid}/${d.pid}`, st.pub.photook?.[d.tid]?.[d.pid] ? null : true); },
+  forcestart() { if (confirm('Toch starten? Teams zonder goedgekeurde foto krijgen de mascotte in beeld.')) acts.start(); },
   template() { const ws = XLSX.utils.aoa_to_sheet([HEAD, ...DEMO]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, 'slimste-oliebol-vragen.xlsx'); },
   demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
   async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
@@ -249,6 +289,31 @@ const acts = {
   play() { const q = st.sec.questions[st.pub.q.id]; store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
+  async newlink(d) {
+    if (!confirm('Nieuwe link maken? De oude link werkt dan direct niet meer en het gekoppelde toestel wordt losgemaakt.')) return;
+    const code = rid(6);
+    await store.update(P, { [`teams/${d.tid}/code`]: code, [`teams/${d.tid}/dev`]: null, [`blocked/${d.tid}`]: null });
+    acts.copy({ v: teamLink(d.tid, code) });
+  },
+  async release(d) {
+    if (!confirm('Toestel vrijgeven? Het eerstvolgende toestel dat de link opent speelt voor dit team.')) return;
+    await store.update(P, { [`teams/${d.tid}/dev`]: null, [`blocked/${d.tid}`]: null }); toast('Toestel vrijgegeven');
+  },
+  async back() {
+    const phase = st.pub.state?.phase, q = st.sec.questions?.[st.pub.q?.id]; if (!q) return;
+    if (phase === 'closed') {
+      if (!confirm('De vraag heropenen? Teams kunnen weer typen. Wat al gekeurd is vervalt.')) return;
+      await store.set(`${S}/judg/${q.id}`, null);
+      return setPhase('question');
+    }
+    if (phase === 'answer') {
+      if (!confirm('Terug naar keuren? Het antwoord verdwijnt van het scherm en de punten van deze vraag worden teruggedraaid.')) return;
+      const done = Object.keys(st.sec.done || {}).filter(id => id !== q.id);
+      await store.set(`${S}/done/${q.id}`, null);
+      return store.update(P, { reveal: null, scores: calcScores(done, q.round), state: { phase: 'closed', n: Date.now() } });
+    }
+    if (phase === 'wrong') return setPhase('answer');
+  },
   judge(d) { store.set(`${S}/judg/${st.pub.q.id}/${d.tid}/${d.p}`, d.v === '1'); },
   auto() {
     const q = st.sec.questions[st.pub.q.id], up = {};

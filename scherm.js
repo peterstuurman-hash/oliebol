@@ -44,16 +44,25 @@ player.addEventListener('ended', restart);
 $('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remove(); document.documentElement.requestFullscreen?.().catch(() => {}); });
 
 /* ---------- beeld ---------- */
-const photoOf = (tid, seed) => { const p = Object.values(pub.photos?.[tid] || {}); return p.length ? p[hash(seed + tid) % p.length] : null; };
-const face = (tid, seed) => { const src = photoOf(tid, seed); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
+const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (mood && all[mood] && ok[mood]) return all[mood]; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
+const face = (tid, seed, mood) => { const src = photoOf(tid, seed, mood); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
 const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr} <small>van ${q.inRound}</small></div>`;
+
+// wand der schande: de verdrietige foto krijgt elke keer een ander absurd effect
+const FX = ['rek', 'plet', 'alien', 'spiegel', 'kop', 'gefrituurd', 'bol'], FX_EMOJI = ['🤡', '💩', '🥴', '🙈', '🤦', '🫠'];
+function absurd(tid, seed) {
+  const src = photoOf(tid, seed, 'sip'); if (!src) return face(tid, seed, 'sip');
+  const fx = FX[hash(seed + tid + 'fx') % FX.length], em = FX_EMOJI[hash(tid + seed + 'em') % FX_EMOJI.length];
+  const inner = fx === 'spiegel' ? `<i style="background-image:url(${src})"></i><i style="background-image:url(${src})"></i>` : `<img src="${src}" alt="">`;
+  return `<span class="face fx fx-${fx}">${inner}<em>${em}</em></span>`;
+}
 
 function rankHtml(final) {
   const r = ranking(pub.teams, pub.scores), n = r.length;
   return `<div class="standings ${final ? 'final' : ''}">
     <h1>${final ? 'De eindstand' : `Tussenstand na ronde ${pub.q?.round ?? ''}`}</h1>
     <ol>${r.map((t, i) => `<li class="${i === 0 ? 'first' : i === n - 1 && n > 1 ? 'last' : ''}" style="animation-delay:${(n - 1 - i) * (final ? 2 : 1.1)}s">
-      <span class="pos">${i + 1}</span>${face(t.id, 'rank')}
+      <span class="pos">${i + 1}</span>${face(t.id, 'rank', i === 0 ? 'blij' : i === n - 1 && n > 1 ? 'boos' : i < n / 2 ? 'blij' : 'sip')}
       <span class="who"><b>${esc(teamName(t))}</b><small>${i === 0 ? (final ? 'DE SLIMSTE OLIEBOL' : 'Voorlopig de slimste oliebol') : i === n - 1 && n > 1 ? pick(LAST_PLACE, t.id + (pub.q?.round || '')) : esc(t.members || '')}</small></span>
       ${final ? '' : `<span class="delta">+${fmtPts(t.round)}</span>`}<span class="pts">${fmtPts(t.total)}</span></li>`).join('')}</ol></div>`;
 }
@@ -64,7 +73,7 @@ function view() {
   if (!pub.meta?.started || ph === 'lobby' || !q) return `<div class="lobby">
       <div class="hero"><img src="logo-paco-ciao.png" alt="Paco Ciao"></div><h1>De Paco Ciao <em>Kwis</em></h1>
       <p class="tagline">${pub.meta?.started ? 'De eerste vraag komt eraan. Zweethanden mogen.' : 'Wie is straks de slimste? En vooral: wie niet?'}</p>
-      <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby')}<b>${esc(teamName(t))}</b><small>${esc([t.captain && '★ ' + t.captain, t.members].filter(Boolean).join(' · '))}</small></div>`).join('')}</div></div>`;
+      <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b><small>${esc([t.captain && '★ ' + t.captain, t.members].filter(Boolean).join(' · '))}</small></div>`).join('')}</div></div>`;
   if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
       <h1>${esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
@@ -74,14 +83,14 @@ function view() {
     const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
     return `<div class="answer">${qhead(q)}<p class="qsmall">${esc(q.text)}</p>
       <h1>${esc(rv.answer)}</h1>${rv.answerB ? `<h2><span>B</span>${esc(rv.answerB)}</h2>` : ''}
-      <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id)}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">${pick(NOBODY, q.id)}</p>`}</div>
+      <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">${pick(NOBODY, q.id)}</p>`}</div>
       ${good.length ? `<p class="jury">${pick(PRAISE, q.id)}</p>` : ''}</div>`;
   }
   if (ph === 'wrong' && rv) {
     const bad = teams.filter(t => { const r = rv.results?.[t.id]; return r && (!r.okA || (q.textB && !r.okB)); });
     return `<div class="wrong"><h1>De wand der schande</h1><p class="qsmall">Het was dus: <b>${esc(rv.answer)}${rv.answerB ? ' / ' + esc(rv.answerB) : ''}</b></p>
       <div class="shame">${bad.length ? bad.map((t, i) => { const r = rv.results[t.id]; const said = [!r.okA ? r.a : null, q.textB && !r.okB ? r.b : null].filter(x => x !== null); const empty = said.every(s => !s);
-        return `<div class="scard" style="animation-delay:${i * 0.9}s;--tilt:${(hash(t.id + q.id) % 7) - 3}deg">${face(t.id, q.id + 'w')}
+        return `<div class="scard" style="animation-delay:${i * 0.9}s;--tilt:${(hash(t.id + q.id) % 7) - 3}deg">${absurd(t.id, q.id + 'w')}
           <div><b>${esc(t.captain ? t.captain + " van " + teamName(t) : teamName(t))},</b><span class="serious">${empty ? "waar is je antwoord?" : pick(SERIOUS, t.id + q.id)}</span><q>${empty ? "…" : esc(said.filter(Boolean).join(" / "))}</q><small>${pick(empty ? ROAST_EMPTY : ROAST_WRONG, q.id + t.id)}</small></div></div>`; }).join('')
         : '<p class="nobody">Niemand fout?! Verdacht. De jury controleert de telefoons.</p>'}</div></div>`;
   }
