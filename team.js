@@ -26,65 +26,59 @@ function photosHtml() {
 
 function photoStep(m) {
   const i = MOODS.indexOf(m);
-  return `<section class="card center"><p class="qmeta">Teamfoto ${i + 1} van ${MOODS.length}</p><h2 class="moodname">${m.label}</h2>
-    <label class="big go shot">📷 Maak de foto<input type="file" accept="image/*" capture="user" data-mood="${m.key}" hidden></label></section>`;
+  return `<section class="card center"><p class="qmeta">Foto ${i + 1} van ${MOODS.length}</p><h2 class="moodname">${m.label}</h2>
+    <label class="big go shot">📷 Foto<input type="file" accept="image/*" capture="user" data-mood="${m.key}" hidden></label></section>`;
 }
 
+// Eén boodschap per scherm, zo kort mogelijk.
+const kaart = (inhoud, cls = '') => `<section class="card center ${cls}">${inhoud}</section>`;
 function view() {
-  if (!gid || !tid || st.team === null) return `<section class="card center"><h2>Deze link klopt niet</h2><p>Vraag de quizmaster om een nieuwe link.</p></section>`;
-  if (st.team === undefined) return `<section class="card center"><p>Even laden…</p></section>`;
-  if (!linkOk()) return `<section class="card center"><h2>Deze link is vervallen</h2><p>Er is een nieuwe link gemaakt voor dit team. Vraag de quizmaster om de nieuwe link.</p></section>`;
-  if (st.team.dev && st.team.dev !== dev) return `<section class="card center"><h2>Dit team speelt al op een ander toestel</h2><p>Per team doet één toestel mee. Is dat toestel kwijt of leeg? Vraag de quizmaster om het vrij te geven.</p></section>`;
-  if (!st.team.dev) return refused ? `<section class="card center"><h2>Het toestel is vrijgegeven</h2><button class="big go" data-act="claim">Speel op dit toestel</button></section>` : `<section class="card center"><p>Even laden…</p></section>`;
-  const q = st.q, ph = phase();
-  if (!st.meta?.started) {
-    if (!st.team.name || editName) return `<section class="card center">
-      <h2>Welkom, ${esc(st.team.captain || 'captain')}!</h2>
-      <label class="field">Kies een teamnaam<input id="name" maxlength="28" value="${esc(st.team.name || '')}" placeholder="Bijv. De Vuurpijlen"></label>
-      <button class="big go" data-act="name">Opslaan</button></section>`;
-    const todo = MOODS.find(m => !st.photos?.[m.key]);
-    if (todo) return photoStep(todo);
-    return `<section class="card center"><h2>${esc(st.team.name)}</h2><p>Klaar. Wacht tot de quizmaster start.</p>
-      <button class="ghost wide" data-act="editname">Teamnaam wijzigen</button></section>${photosHtml()}`;
-  }
+  if (!gid || !tid || st.team === null) return kaart('<h2>Link klopt niet</h2><p>Vraag de quizmaster.</p>');
+  if (st.team === undefined) return kaart('<p>Laden…</p>');
+  if (!linkOk()) return kaart('<h2>Link vervallen</h2><p>Vraag de quizmaster om de nieuwe link.</p>');
+  if (st.team.dev && st.team.dev !== dev) return kaart('<h2>Ander toestel speelt al</h2><p>Vraag de quizmaster.</p>');
+  if (!st.team.dev) return refused ? kaart('<button class="big go" data-act="claim">Speel op dit toestel</button>') : kaart('<p>Laden…</p>');
+  const q = st.q, ph = phase(), bezig = ph === 'question' || ph === 'closed';
+  // stap 1: teamnaam (alleen voor de start), stap 2: de drie foto's, daarna pas het spel
+  if (!st.meta?.started && (!st.team.name || editName)) return kaart(`<h2>Teamnaam</h2>
+      <input id="name" maxlength="28" value="${esc(st.team.name || '')}" autocomplete="off">
+      <button class="big go" data-act="name">Opslaan</button>`);
   const todo = MOODS.find(m => !st.photos?.[m.key]);
-  if (ph === 'round') return `<section class="card center"><p class="qmeta">Daar gaan we</p><p class="pos">Ronde ${st.state.round}</p><p>${st.state.count} vragen.</p></section>`;
-  if (ph === 'lobby' || !q) return todo ? photoStep(todo) : `<section class="card center"><h2>Het spel is begonnen</h2><p>Wacht op de eerste vraag.</p></section>`;
-  const head = `<div class="qmeta">Ronde ${q.round} · vraag ${q.nr} van ${q.inRound}${q.textB ? ' · ' + part.toUpperCase() : ''}</div>`;
+  if (todo && !bezig) return photoStep(todo);
+  if (!st.meta?.started) return kaart('<h2>Klaar!</h2><p>Wacht op de start.</p>');
+  if (ph === 'round') return kaart(`<p class="pos">Ronde ${st.state.round}</p>`);
+  if (ph === 'lobby' || !q) return kaart('<h2>Wacht op de vraag</h2>');
+  const head = `<div class="qmeta">Vraag ${q.nr}${q.textB ? part.toUpperCase() : ''}</div>`;
   if (ph === 'question' && !sent()) {
     const mode = q.type === 'benadering' ? 'inputmode="decimal"' : '';
     if (q.textB && part === 'b') return `<section class="card">${head}<p class="qtext">${esc(q.textB)}</p>
-      <input class="answer" id="b" autocomplete="off" autocapitalize="off" placeholder="Antwoord B">
+      <input class="answer" id="b" autocomplete="off" autocapitalize="off">
       <button class="big go" data-act="send">Verstuur</button>
-      <button class="ghost wide" data-act="prev">← Terug naar vraag A</button></section>`;
+      <button class="ghost wide" data-act="prev">← Terug</button></section>`;
     return `<section class="card">${head}<p class="qtext">${esc(q.text)}</p>
-      <input class="answer" id="a" ${mode} autocomplete="off" autocapitalize="off" placeholder="Jullie antwoord">
-      ${q.textB ? '<button class="big go" data-act="next">Volgende: vraag B →</button>' : '<button class="big go" data-act="send">Verstuur</button>'}</section>`;
+      <input class="answer" id="a" ${mode} autocomplete="off" autocapitalize="off">
+      <button class="big go" data-act="${q.textB ? 'next' : 'send'}">${q.textB ? 'Volgende →' : 'Verstuur'}</button></section>`;
   }
-  const mine = `<p class="given">${esc(st.mine?.a) || '<i>niets ingevuld</i>'}${q.textB ? ' / ' + (esc(st.mine?.b) || '<i>niets</i>') : ''}</p>`;
-  if (ph === 'question') return `<section class="card center">${head}<h2>Verstuurd!</h2>${mine}<p>Nu maar hopen. ${pick(TEAM_WAIT, q.id)}</p></section>`;
-  if (ph === 'closed') return `<section class="card center">${head}<h2 class="stoptxt">STOP</h2><p>Jullie antwoord:</p>${mine}<p class="hint">De jury kijkt na. Omkopen heeft geen zin. Bijna geen zin.</p></section>`;
+  const mine = `<p class="given">${esc(st.mine?.a) || '–'}${q.textB ? ' / ' + (esc(st.mine?.b) || '–') : ''}</p>`;
+  if (ph === 'question') return kaart(`<h2>Verstuurd</h2>${mine}`);
+  if (ph === 'closed') return kaart(`<h2 class="stoptxt">STOP</h2>${mine}`);
   const r = st.reveal?.results?.[tid];
   if ((ph === 'answer' || ph === 'wrong') && r) {
     const good = r.pts > 0, empty = !r.a && !r.b;
-    return `<section class="card center ${good ? 'win' : 'lose'}">${head}
-      <h2>${good ? '+' + fmtPts(r.pts) + ' punt' + (r.pts === 1 ? '' : 'en') : 'Fout'}</h2>
-      <p>Het goede antwoord: <b>${esc(st.reveal.answer)}</b>${st.reveal.answerB ? ' / <b>' + esc(st.reveal.answerB) + '</b>' : ''}</p>
-      <p>Jullie zeiden:</p>${mine}
-      <p class="roast">${pick(good ? PRAISE : empty ? ROAST_EMPTY : ROAST_WRONG, q.id + tid)}</p></section>`;
+    return kaart(`<h2>${good ? '+' + fmtPts(r.pts) : 'Fout'}</h2>
+      <p class="given">${esc(st.reveal.answer)}${st.reveal.answerB ? ' / ' + esc(st.reveal.answerB) : ''}</p>
+      <p class="roast">${pick(good ? PRAISE : empty ? ROAST_EMPTY : ROAST_WRONG, q.id + tid)}</p>`, good ? 'win' : 'lose');
   }
-  if (ph === 'drum') return `<section class="card center"><h2>🥁 Tromgeroffel…</h2><p>Kijk naar het grote scherm.</p></section>`;
   if (ph === 'standings' || ph === 'final') {
     const all = Object.entries(st.scores || {}).sort((a, b) => b[1].total - a[1].total);
     const pos = all.findIndex(([id]) => id === tid) + 1;
-    return `<section class="card center"><h2>${ph === 'final' ? 'Eindstand' : 'Tussenstand'}</h2><p class="pos">${pos || '?'}<small>e van ${all.length}</small></p>
-      <p>${pos === 1 ? 'Bovenaan. Geniet ervan zolang het duurt.' : pos === all.length ? 'Onderaan. Het kan alleen maar beter.' : 'Nog niks verloren. Nog niks gewonnen.'}</p></section>`;
+    return kaart(`<p class="pos">${pos || '?'}<small>e van ${all.length}</small></p>`);
   }
-  return `<section class="card center"><p>Kijk naar het grote scherm.</p></section>`;
+  return kaart('<h2>Kijk naar het scherm</h2>');
 }
 
 function render() {
-  $('#tname').textContent = st.team ? teamName(st.team) : 'teamcaptain';
+  $('#tname').textContent = st.team ? teamName(st.team) : '';
   $('#score').textContent = st.meta?.started && st.scores?.[tid] ? fmtPts(st.scores[tid].total) + ' pt' : '';
   setHtml(app, view());
   for (const id of ['a', 'b']) { const el = $('#' + id); if (el && !el.value && draft[id]) el.value = draft[id]; }
