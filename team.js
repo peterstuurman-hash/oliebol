@@ -51,11 +51,11 @@ function view() {
   const head = `<div class="qmeta">Vraag ${q.nr}${q.textB ? part.toUpperCase() : ''}</div>`;
   if (ph === 'question' && !sent()) {
     const mode = q.type === 'benadering' ? 'inputmode="decimal"' : '';
-    if (q.textB && part === 'b') return `<section class="card">${head}<p class="qtext">${esc(q.textB)}</p>
+    if (q.textB && part === 'b') return `<section class="card">${head}
       <input class="answer" id="b" autocomplete="off" autocapitalize="off">
       <button class="big go" data-act="send">Verstuur</button>
       <button class="ghost wide" data-act="prev">← Terug</button></section>`;
-    return `<section class="card">${head}<p class="qtext">${esc(q.text)}</p>
+    return `<section class="card">${head}
       <input class="answer" id="a" ${mode} autocomplete="off" autocapitalize="off">
       <button class="big go" data-act="${q.textB ? 'next' : 'send'}">${q.textB ? 'Volgende →' : 'Verstuur'}</button></section>`;
   }
