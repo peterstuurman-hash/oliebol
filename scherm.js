@@ -87,7 +87,7 @@ function view() {
   const ph = pub.state?.phase || 'lobby', q = pub.q, teams = sortTeams(pub.teams), rv = pub.reveal;
   if (pub.meta?.started && ph === 'round') return `<div class="roundcard"><p class="jury">De Paco Ciao Kwis</p><h1>Ronde <em>${pub.state.round}</em></h1><div class="worth">${pub.state.count} vragen</div></div>`;
   if (!pub.meta?.started || ph === 'lobby' || !q) return `<div class="lobby">
-      <div class="hero"><img src="logo-paco-ciao.png" alt="Paco Ciao"></div><h1>De Paco Ciao <em>Kwis</em></h1>
+      <h1>De Paco Ciao <em>Kwis</em></h1>
       <p class="tagline">${pub.meta?.started ? 'De eerste vraag komt eraan. Zweethanden mogen.' : 'Wie is straks de slimste? En vooral: wie niet?'}</p>
       ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}
       <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b><small>${esc([t.captain && '★ ' + t.captain, t.members].filter(Boolean).join(' · '))}</small></div>`).join('')}</div></div>`;
