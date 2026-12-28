@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storyboard · De Paco Ciao Kwis</title>
+<style>
+  @font-face { font-family: 'Alumni Sans'; src: url('alumnisans-bold.woff') format('woff'); font-weight: 700; }
+  @font-face { font-family: 'Literata'; src: url('literata-regular.woff') format('woff'); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f0d0c; color: #FCF1E1; font-family: 'Literata', Georgia, serif; font-size: 17px; line-height: 1.45; }
+  header { padding: 28px 32px 8px; max-width: 1500px; margin: 0 auto; }
+  h1, h2, .nr { font-family: 'Alumni Sans', 'Arial Narrow', sans-serif; text-transform: uppercase; letter-spacing: .02em; line-height: 1; margin: 0; }
+  h1 { font-size: 64px; }
+  header p { max-width: 70ch; color: #d9cbb6; }
+  nav { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  nav a { color: #000; background: #F6EEE3; padding: 8px 14px; text-decoration: none; font-family: 'Alumni Sans', sans-serif; text-transform: uppercase; font-size: 22px; }
+  section { padding: 26px 32px; max-width: 1500px; margin: 0 auto; }
+  h2 { font-size: 44px; color: #d2a467; border-bottom: 1px solid #3d342d; padding-bottom: 8px; margin-bottom: 6px; }
+  .sub { color: #B3A895; margin: 0 0 20px; }
+  .grid { display: grid; gap: 26px; }
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); }
+  .grid.phone { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  figure { margin: 0; }
+  .cap { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+  .nr { background: #d2a467; color: #000; font-size: 30px; padding: 4px 10px; flex: none; }
+  .cap b { display: block; font-size: 18px; }
+  .cap small { color: #B3A895; font-size: 14px; }
+  .frame { position: relative; overflow: hidden; border: 1px solid #3d342d; background: #000; }
+  .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
+  .wide .frame { aspect-ratio: 16 / 9; }
+  .phone .frame { aspect-ratio: 375 / 700; }
+  .wide iframe { width: 1280px; height: 720px; }
+  .phone iframe { width: 375px; height: 700px; }
+  @media print { nav { display: none; } figure { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Storyboard · De Paco Ciao Kwis</h1>
+  <p>Alle schermen, genummerd. Dit zijn de echte pagina's met voorbeeldgegevens, dus wat je hier ziet is wat er op de avond in beeld komt. Geef opmerkingen door met het nummer, bijvoorbeeld "S6: kaarten groter" of "C7: knop andere tekst".</p>
+  <nav><a href="#scherm">S · Groot scherm</a><a href="#captain">C · Captain (telefoon)</a><a href="#supervisor">Q · Quizmaster</a></nav>
+</header>
+<section id="scherm"><h2>S · Groot scherm</h2><p class="sub">De laptop aan de tv. In volgorde van de avond.</p><div class="grid wide" data-list="S"></div></section>
+<section id="captain"><h2>C · Captain op de telefoon</h2><p class="sub">Wat de teamcaptain ziet. Eén ding per scherm.</p><div class="grid phone" data-list="C"></div></section>
+<section id="supervisor"><h2>Q · Quizmaster op de telefoon</h2><p class="sub">De supervisor-app waarmee jij de avond bedient.</p><div class="grid phone" data-list="Q"></div></section>
+
+<script>
+// ---- voorbeeldgegevens: elk scherm krijgt een eigen spel in de demo-opslag van deze browser ----
+const KEY = 'oliebol-db', K = 'sbkey';
+let dev = localStorage.getItem('paco-dev'); if (!dev) { dev = 'sb' + Math.random().toString(36).slice(2, 10); localStorage.setItem('paco-dev', dev); }
+const now = Date.now();
+const foto = (kleur, mond, tekst) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="${kleur}"/><circle cx="150" cy="150" r="95" fill="#f1c9a0"/><circle cx="118" cy="130" r="11"/><circle cx="182" cy="130" r="11"/><path d="${mond}" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round"/><text x="150" y="285" font-size="26" text-anchor="middle" fill="#fff" font-family="sans-serif">${tekst}</text></svg>`);
+const KLEUR = { t1: '#2f6f4f', t2: '#3a5a8c', t3: '#8c5a2f', t4: '#6b3a6b' };
+const fotos = tid => ({ blij: foto(KLEUR[tid], 'M105 175 Q150 225 195 175', 'juichend'), sip: foto(KLEUR[tid], 'M105 200 Q150 160 195 200', 'verdrietig'), boos: foto(KLEUR[tid], 'M110 195 L190 195 M95 105 L135 118 M205 105 L165 118', 'boos') });
+const TEAMS = { t1: { order: 1, name: 'De Vuurpijlen', captain: 'Peter', members: 'Anna, Bram', dev }, t2: { order: 2, name: 'Knalfuif', captain: 'Sanne', members: 'Daan, Eva', dev }, t3: { order: 3, name: 'Team Bubbels', captain: 'Joris', members: 'Fleur, Gijs', dev }, t4: { order: 4, name: 'De Appelflappen', captain: 'Lot', members: 'Hugo, Iris', dev } };
+const QS = {
+  r1q1: { id: 'r1q1', round: 1, nr: 1, type: 'open', text: 'Welke stad is de hoofdstad van Australië?', answer: 'Canberra', points: 1, textB: '', answerB: '', pointsB: 1, music: '', start: 0, end: null, loop: false, note: '' },
+  r1q2: { id: 'r1q2', round: 1, nr: 2, type: 'open', text: 'Wie schilderde De Nachtwacht?', answer: 'Rembrandt|Rembrandt van Rijn', points: 1, textB: 'In welk jaar was het schilderij af?', answerB: '1642', pointsB: 2, music: '', start: 0, end: null, loop: false, note: '' },
+  r1q3: { id: 'r1q3', round: 1, nr: 3, type: 'muziek', text: 'Welke artiest hoor je?', answer: 'ABBA', points: 1, textB: '', answerB: '', pointsB: 1, music: '', video: 'XXXXXXXXXXX', start: 12, end: 22, loop: false, note: 'Fragment uit het refrein' },
+  r2q1: { id: 'r2q1', round: 2, nr: 1, type: 'benadering', text: 'Hoeveel oliebollen eet Nederland rond oud en nieuw? (in miljoenen)', answer: '130', points: 2, textB: '', answerB: '', pointsB: 1, music: '', start: 0, end: null, loop: false, note: '' },
+};
+const pubQ = id => { const q = QS[id]; return { id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB, points: q.points, pointsB: q.pointsB, music: q.type === 'muziek', inRound: 3 }; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const ANT1 = { t1: { a: 'Canberra', sent: true }, t2: { a: 'Sydney', sent: true }, t3: { a: 'Melbourne' }, t4: { a: '' } };
+const ANT2 = { t1: { a: 'Rembrandt', b: '1642', sent: true }, t2: { a: 'Rembrant', b: '1650', sent: true }, t3: { a: 'Vermeer', b: '' }, t4: { a: '', b: '' } };
+const REV1 = { qid: 'r1q1', answer: 'Canberra', answerB: '', results: { t1: { a: 'Canberra', b: '', okA: true, okB: false, pts: 1 }, t2: { a: 'Sydney', b: '', okA: false, okB: false, pts: 0 }, t3: { a: 'Melbourne', b: '', okA: false, okB: false, pts: 0 }, t4: { a: '', b: '', okA: false, okB: false, pts: 0 } } };
+const SCORES = { t1: { total: 7, round: 4 }, t2: { total: 5, round: 2 }, t3: { total: 3, round: 1 }, t4: { total: 1, round: 0 } };
+
+function spel(o = {}) {
+  const teams = clone(TEAMS), photos = {}, photook = {}, alive = {};
+  for (const t in teams) { photos[t] = fotos(t); photook[t] = { blij: true, sip: true, boos: true }; alive[t] = t === 't4' ? 0 : now; }
+  const pub = { meta: { started: true }, teams, photos, photook, alive, scores: clone(SCORES), state: { phase: 'lobby', n: now }, ...o.pub };
+  const sec = { questions: clone(QS), ...o.sec };
+  o.fix?.(pub, sec);
+  return { pub, sec };
+}
+const vraag = (id, phase, extra = {}) => ({ q: pubQ(id), state: { phase, n: now }, ...extra });
+
+const SPELLEN = {
+  lobby: spel({ pub: { meta: null, scores: null, countdown: { end: now + 10 * 60000 } } }),
+  ronde: spel({ pub: { state: { phase: 'round', round: 1, count: 3, n: now }, scores: null } }),
+  vraag: spel({ pub: { ...vraag('r1q1', 'question', { answers: { r1q1: { t1: ANT1.t1, t2: { a: 'Syd' } } } }), scores: null } }),
+  vraagb: spel({ pub: vraag('r1q2', 'question', { answers: { r1q2: {} } }) }),
+  verstuurd: spel({ pub: vraag('r1q2', 'question', { answers: { r1q2: ANT2 } }) }),
+  stop: spel({ pub: vraag('r1q2', 'closed', { answers: { r1q2: ANT2 } }) }),
+  antwoord: spel({ pub: vraag('r1q1', 'answer', { answers: { r1q1: ANT1 }, reveal: REV1 }), sec: { done: { r1q1: true } } }),
+  niemand: spel({ pub: vraag('r1q1', 'answer', { answers: { r1q1: ANT1 }, reveal: { ...REV1, results: { ...REV1.results, t1: { a: 'Perth', b: '', okA: false, okB: false, pts: 0 } } } }), sec: { done: { r1q1: true } } }),
+  schande: spel({ pub: vraag('r1q1', 'wrong', { answers: { r1q1: ANT1 }, reveal: REV1 }), sec: { done: { r1q1: true } } }),
+  trom: spel({ pub: vraag('r1q3', 'drum'), sec: { done: { r1q1: true, r1q2: true, r1q3: true } } }),
+  stand: spel({ pub: vraag('r1q3', 'standings'), sec: { done: { r1q1: true, r1q2: true, r1q3: true } } }),
+  eind: spel({ pub: vraag('r2q1', 'final'), sec: { done: { r1q1: true, r1q2: true, r1q3: true, r2q1: true } } }),
+  muziek: spel({ pub: vraag('r1q3', 'question', { answers: { r1q3: { t1: { a: 'ABBA', sent: true } } } }) }),
+  naam: spel({ pub: { meta: null, scores: null }, fix: p => { p.teams.t1.name = ''; p.photos.t1 = null; p.photook.t1 = null; } }),
+  foto: spel({ pub: { meta: null, scores: null }, fix: p => { p.photos.t1 = null; p.photook.t1 = null; } }),
+  klaar: spel({ pub: { meta: null, scores: null }, fix: p => { p.photook.t1 = { blij: true }; } }),
+  vervallen: spel({ fix: p => { p.teams.t1.code = 'nieuw1'; } }),
+  toestel: spel({ fix: p => { p.teams.t1.dev = 'ander-toestel'; } }),
+  voorb: spel({ pub: { meta: null, scores: null }, fix: p => { p.photook.t2 = { blij: true }; p.photos.t3 = { blij: p.photos.t3.blij }; p.photook.t3 = null; p.photos.t4 = null; p.photook.t4 = null; p.blocked = { t2: now }; } }),
+  keuren: spel({ pub: vraag('r1q2', 'closed', { answers: { r1q2: ANT2 } }), sec: { judg: { r1q2: { t1: { a: true, b: true } } } } }),
+  startronde: spel({ pub: { scores: null } }),
+};
+let db = {}; try { db = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+db.pub ??= {}; db.secret ??= {};
+for (const [naam, s] of Object.entries(SPELLEN)) { db.pub['sb_' + naam] = s.pub; db.secret['sb_' + naam] = { [K]: s.sec }; }
+localStorage.setItem(KEY, JSON.stringify(db));
+
+// ---- de schermen ----
+const S = n => `scherm.html?g=sb_${n}&demo=1&sb=1`;
+const C = (n, extra = '') => `team.html?g=sb_${n}&t=t1&demo=1${extra}`;
+const C2 = n => `team.html?g=sb_${n}&t=t2&demo=1`;
+const Q = (n, tab) => `supervisor.html?g=sb_${n}&k=${K}&demo=1&tab=${tab}`;
+const LIJST = {
+  S: [
+    ['Lobby', 'Voor de start: logo, naam en de teams met hun juichende foto.', S('lobby')],
+    ['Ronde-aankondiging', 'Na "Toon RONDE 1". Alleen de ronde, nog geen vraag.', S('ronde')],
+    ['Vraag', 'Na "Start vraag". Links de teams met lampje: groen is in de app, rood is weg.', S('vraag')],
+    ['Vraag met B-deel', 'De B-vraag staat er direct onder met eigen punten.', S('vraagb')],
+    ['STOP', 'Na STOP. De jury kijkt na.', S('stop')],
+    ['Het goede antwoord', 'Met de teams die het goed hadden en hun juichende foto.', S('antwoord')],
+    ['Niemand goed', 'De grove variant als geen enkel team het goed had.', S('niemand')],
+    ['Wand der schande', 'De foute antwoorden met captain, team en bewerkte verdrietige foto.', S('schande')],
+    ['Tromgeroffel', 'Na de laatste vraag van een ronde.', S('trom')],
+    ['Tussenstand', 'Na GO. Koploper juichend, hekkensluiter boos.', S('stand')],
+    ['Eindstand', 'Na de laatste ronde, met vuurwerk.', S('eind')],
+  ],
+  C: [
+    ['Teamnaam kiezen', 'Eerste scherm na het openen van de link.', C('naam')],
+    ['Teamfoto maken', 'Eén foto per scherm: juichend, verdrietig, boos.', C('foto')],
+    ['Klaar, wachten op start', 'Met de status van de jury per foto.', C('klaar')],
+    ['Spel begonnen', 'Wachten op de eerste vraag.', C('startronde')],
+    ['Ronde-aankondiging', 'Tegelijk met het grote scherm.', C('ronde')],
+    ['Vraag', 'Vraag zonder B-deel: antwoord en Verstuur.', C('vraag', '&_=x'), 't3'],
+    ['Vraag A', 'Vraag met B-deel: eerst alleen A.', C('vraagb')],
+    ['Vraag B', 'Daarna alleen B, met terugknop.', C('vraagb', '&part=b')],
+    ['Verstuurd', 'Na Verstuur.', C('verstuurd')],
+    ['STOP', 'Na STOP: wat er stond telt.', C('stop')],
+    ['Goed', 'Uitslag bij een goed antwoord.', C('antwoord')],
+    ['Fout', 'Uitslag bij een fout antwoord, met een sneer.', C2('antwoord')],
+    ['Tromgeroffel', 'Kijk naar het grote scherm.', C('trom')],
+    ['Tussenstand', 'De eigen positie.', C('stand')],
+    ['Link vervallen', 'Als de quizmaster een nieuwe link heeft gemaakt.', C('vervallen')],
+    ['Ander toestel', 'Als het team al op een ander toestel speelt.', C('toestel')],
+  ],
+  Q: [
+    ['Voorbereiden', 'Teams, captains, links, toestellen en foto\'s keuren.', Q('voorb', 'setup')],
+    ['Start geblokkeerd', 'Zolang niet alle foto\'s zijn goedgekeurd.', Q('voorb', 'game')],
+    ['Toon ronde', 'Na de start: eerst de ronde tonen.', Q('startronde', 'game')],
+    ['Start vraag', 'Als de ronde in beeld staat.', Q('ronde', 'game')],
+    ['Vraag loopt', 'Binnenkomende antwoorden en de STOP-knop.', Q('vraag', 'game')],
+    ['Muziekvraag', 'Met link, start, eind en alleen geluid.', Q('muziek', 'game')],
+    ['Keuren', 'Per team goed of fout, met voorstel. Onderaan de stap terug.', Q('keuren', 'game')],
+    ['Antwoord getoond', 'Daarna de foute antwoorden of de volgende vraag.', Q('antwoord', 'game')],
+    ['Tromgeroffel', 'GO toont de stand.', Q('trom', 'game')],
+  ],
+};
+// vraag zonder B voor de captain: team 3 heeft nog niet verstuurd
+LIJST.C[5][2] = `team.html?g=sb_vraag&t=t3&demo=1`;
+
+for (const [letter, items] of Object.entries(LIJST)) {
+  const el = document.querySelector(`[data-list=${letter}]`);
+  items.forEach(([titel, uitleg, url], i) => {
+    const f = document.createElement('figure');
+    f.innerHTML = `<div class="cap"><span class="nr">${letter}${i + 1}</span><div><b>${titel}</b><small>${uitleg}</small></div></div><div class="frame"><iframe loading="lazy" src="${url}" title="${letter}${i + 1} ${titel}"></iframe></div>`;
+    el.append(f);
+  });
+}
+const schaal = () => document.querySelectorAll('.frame').forEach(fr => { const ifr = fr.firstElementChild; ifr.style.transform = `scale(${fr.clientWidth / ifr.offsetWidth})`; });
+addEventListener('resize', schaal); schaal();
+</script>
+</body>
+</html>

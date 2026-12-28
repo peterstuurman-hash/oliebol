@@ -5,6 +5,7 @@ const stage = $('#stage'), strip = $('#strip'), player = $('#player');
 $('#glogo').innerHTML = OLIEBOL;
 const store = await createStore();
 let pub = {};
+if (params.get('sb')) $('#gate').hidden = true; // storyboard: geen startscherm
 
 /* ---------- geluid ---------- */
 let ac, drumTimer;
@@ -88,6 +89,7 @@ function view() {
   if (!pub.meta?.started || ph === 'lobby' || !q) return `<div class="lobby">
       <div class="hero"><img src="logo-paco-ciao.png" alt="Paco Ciao"></div><h1>De Paco Ciao <em>Kwis</em></h1>
       <p class="tagline">${pub.meta?.started ? 'De eerste vraag komt eraan. Zweethanden mogen.' : 'Wie is straks de slimste? En vooral: wie niet?'}</p>
+      ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}
       <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b><small>${esc([t.captain && '★ ' + t.captain, t.members].filter(Boolean).join(' · '))}</small></div>`).join('')}</div></div>`;
   if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
@@ -129,7 +131,7 @@ const seen = {}, beat = {};
 function trackAlive() {
   for (const [tid, v] of Object.entries(pub.alive || {})) if (beat[tid] !== v) { beat[tid] = v; seen[tid] = v ? Date.now() : 0; }
 }
-const isAlive = tid => Date.now() - (seen[tid] || 0) < 12000;
+const isAlive = tid => params.get('sb') ? tid !== 't4' : Date.now() - (seen[tid] || 0) < 12000;
 setInterval(() => setHtml(strip, stripHtml()), 2000);
 
 let lastPhase = null, lastMusic = 0;
@@ -163,3 +165,12 @@ store.on(`pub/${gid}`, v => { pub = v || {}; render(); });
   }
   tik(); setInterval(tik, 1000);
 })();
+
+// Aftelklok in de lobby: "De kwis start over mm:ss"
+setInterval(() => {
+  const el = document.getElementById('startklok'); if (!el) return;
+  const s = Math.max(0, Math.ceil((+el.dataset.end - Date.now()) / 1000));
+  const t = s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  if (s > 0) el.textContent = t; else el.parentElement.textContent = 'De kwis begint!';
+  el.parentElement?.classList.toggle('bijna', s > 0 && s <= 60);
+}, 250);

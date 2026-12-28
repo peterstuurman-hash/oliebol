@@ -39,7 +39,7 @@ function localStore() {
 }
 
 export async function createStore() {
-  if (!firebaseConfig?.databaseURL) return localStore();
+  if (!firebaseConfig?.databaseURL || params.get('demo')) return localStore();
   const V = 'https://www.gstatic.com/firebasejs/10.12.2';
   const { initializeApp } = await import(`${V}/firebase-app.js`);
   const f = await import(`${V}/firebase-database.js`);

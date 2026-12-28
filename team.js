@@ -11,7 +11,7 @@ $('#logo').innerHTML = OLIEBOL;
 const store = await createStore();
 const P = `pub/${gid}`;
 const st = { photos: {}, meta: null, team: undefined, q: null, state: null, reveal: null, scores: null, mine: {} };
-let part = 'a', editName = false;
+let part = params.get('part') || 'a', editName = false;
 let draft = { a: '', b: '' }, draftQ = null, unsubAns = null, timer = null;
 
 const phase = () => st.state?.phase || 'lobby';
@@ -126,7 +126,7 @@ store.on(`${P}/scores`, v => { st.scores = v; render(); });
 store.on(`${P}/q`, v => {
   st.q = v;
   if (v?.id !== draftQ) {
-    draftQ = v?.id; part = 'a'; draft = { a: '', b: '' }; st.mine = {};
+    draftQ = v?.id; part = params.get('part') || 'a'; draft = { a: '', b: '' }; st.mine = {};
     unsubAns?.();
     unsubAns = v ? store.on(`${P}/answers/${v.id}/${tid}`, m => { st.mine = m || {}; if (m && !draft.a && !draft.b) draft = { a: m.a || '', b: m.b || '' }; render(); }) : null;
   }

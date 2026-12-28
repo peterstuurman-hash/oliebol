@@ -428,3 +428,9 @@ body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phas
 .team-app .shot { cursor: pointer; } .team-app .shot.busy { opacity: .5; }
 .team-app .mood b { font-size: 22px; } .team-app .mood small { font-size: 14px; }
 .team-app .count { font-size: 22px; }
+#gate[hidden] { display: none !important; }
+.startklok { font-family: var(--display); text-transform: uppercase; font-size: 6vh; letter-spacing: .04em; color: var(--sugar); margin: 1vh 0 2vh; line-height: 1; }
+.startklok b { font-size: 11vh; color: var(--gold); font-variant-numeric: tabular-nums; margin-left: 1.5vw; vertical-align: middle; }
+.startklok.bijna b { color: var(--red); }
+.klokrij { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+.klokrij input { width: 90px; text-align: center; }

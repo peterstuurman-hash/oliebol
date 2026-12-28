@@ -6,11 +6,11 @@ if (!gid || !key) {
   gid = saved?.gid || rid(6); key = saved?.key || rid(12);
   history.replaceState(null, '', `?g=${gid}&k=${key}`);
 }
-localStorage.setItem('oliebol-sup', JSON.stringify({ gid, key }));
+if (!params.get('demo')) localStorage.setItem('oliebol-sup', JSON.stringify({ gid, key }));
 
 const store = await createStore();
 const P = `pub/${gid}`, S = `secret/${gid}/${key}`;
-const st = { pub: {}, sec: {}, tab: localStorage.getItem('oliebol-tab') || 'setup' };
+const st = { pub: {}, sec: {}, tab: params.get('tab') || localStorage.getItem('oliebol-tab') || 'setup' };
 const app = $('#app');
 $('#logo').innerHTML = OLIEBOL;
 $('#mode').textContent = store.mode === 'demo' ? 'supervisor · DEMOMODUS' : 'supervisor · online';
@@ -215,6 +215,7 @@ function gameHtml() {
     const todo = teams().map(t => ({ t, n: MOODS.filter(m => pub.photos?.[t.id]?.[m.key] && pub.photook?.[t.id]?.[m.key]).length })).filter(x => x.n < MOODS.length);
     return `<section class="card center"><p>${teams().length} teams, ${qs.length} vragen. Na de start kunnen captains hun teamnaam niet meer wijzigen.</p>
       ${todo.length ? `<p class="devstate warn">Nog niet alle foto's zijn goedgekeurd:<br>${todo.map(x => `${esc(teamName(x.t))}: ${x.n} van 3`).join('<br>')}</p><p class="hint">Keur de foto's bij <b>Voorbereiden</b>.</p>` : ''}
+      <div class="klokrij">${pub.countdown?.end ? `<span>Aftelklok loopt op het scherm.</span><button data-act="cdstop">Stop aftelklok</button>` : `<span>De kwis start over</span><input id="cdmin" type="number" min="1" step="1" value="10"><span>minuten</span><button data-act="cdstart">Start aftelklok</button>`}</div>
       <button class="big go" data-act="start" ${todo.length ? 'disabled' : ''}>${todo.length ? 'Eerst alle foto\'s goedkeuren' : 'Start het spel'}</button>
       ${todo.length ? '<button class="ghost wide" data-act="forcestart">Noodknop: toch starten zonder alle foto\'s</button>' : ''}</section>`;
   }
@@ -286,12 +287,14 @@ const acts = {
   addteam() { const order = Math.max(0, ...teams().map(t => t.order || 0)) + 1; store.set(`${P}/teams/${rid(8)}`, { order, name: '', members: '' }); },
   delteam(d) { if (confirm('Dit team verwijderen?')) store.update(P, { [`teams/${d.tid}`]: null, [`photos/${d.tid}`]: null }); },
   delphoto(d) { store.update(P, { [`photos/${d.tid}/${d.pid}`]: null, [`photook/${d.tid}/${d.pid}`]: null }); },
+  cdstart() { const m = parseFloat($('#cdmin')?.value) || 10; store.set(`${P}/countdown`, { end: Date.now() + m * 60000 }); },
+  cdstop() { store.set(`${P}/countdown`, null); },
   okphoto(d) { store.set(`${P}/photook/${d.tid}/${d.pid}`, st.pub.photook?.[d.tid]?.[d.pid] ? null : true); },
   forcestart() { if (confirm('Toch starten? Teams zonder goedgekeurde foto krijgen de mascotte in beeld.')) acts.start(); },
   template() { const ws = XLSX.utils.aoa_to_sheet([HEAD, ...DEMO]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, 'slimste-oliebol-vragen.xlsx'); },
   demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
   async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
-  start() { store.update(P, { meta: { started: true }, state: { phase: 'lobby', n: Date.now() } }); },
+  start() { store.update(P, { countdown: null, meta: { started: true }, state: { phase: 'lobby', n: Date.now() } }); },
   round() { const q = nextQ(); if (q) store.update(P, { state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() }, music: stopMusic() }); },
   show() {
     const q = nextQ(); if (!q) return;
@@ -348,7 +351,7 @@ const acts = {
 
 document.addEventListener('click', e => {
   const tab = e.target.closest('[data-tab]');
-  if (tab) { st.tab = tab.dataset.tab; localStorage.setItem('oliebol-tab', st.tab); document.activeElement?.blur(); pending = false; return render(); }
+  if (tab) { st.tab = tab.dataset.tab; if (!params.get('demo')) localStorage.setItem('oliebol-tab', st.tab); document.activeElement?.blur(); pending = false; return render(); }
   const b = e.target.closest('[data-act]');
   if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset);
 });
