@@ -467,3 +467,13 @@ body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phas
 .toon input { width: 20px; height: 20px; }
 .qlist .toon { font-size: 0; margin: 0 6px 0 0; vertical-align: middle; }
 p.hint.center + .toon { display: flex; justify-content: center; }
+
+/* niets schuin; nieuwe dingen vallen recht van boven naar beneden */
+.stopstamp { left: 50%; top: 44%; transform: translate(-50%, -50%); background: var(--red); color: var(--sugar); border: 1.2vh solid var(--gold); outline: .3vh solid #7a5a30; outline-offset: -2.2vh; border-radius: 0; padding: 1vh 7vw 0; font-size: 24vh; letter-spacing: .08em; line-height: 1.15; box-shadow: 0 2.5vh 5vh #000b; animation: val .7s cubic-bezier(.3, 0, .5, 1) both; }
+@keyframes val { 0% { transform: translate(-50%, -160vh); } 62% { transform: translate(-50%, -50%); } 76% { transform: translate(-50%, -56%); } 88% { transform: translate(-50%, -50%); } 94% { transform: translate(-50%, -51.5%); } 100% { transform: translate(-50%, -50%); } }
+.stoptxt, .worth, .wrong h1, #stamp { transform: none !important; }
+.scard { transform: none; animation-name: valkaart; }
+@keyframes valkaart { from { opacity: 0; transform: translateY(-60vh); } 70% { opacity: 1; transform: translateY(1.5vh); } to { transform: none; } }
+@keyframes kaartin { from { opacity: 0; transform: translateY(-70vh); } 70% { opacity: 1; transform: translateY(2vh); } to { opacity: 1; transform: none; } }
+.lobby .tcard.nieuw { animation: kaartin .8s ease-in both; }
+.stopstamp { background: #b3121d; color: #fff; }
