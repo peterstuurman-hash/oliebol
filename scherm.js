@@ -64,7 +64,7 @@ $('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remo
 const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (mood && all[mood] && ok[mood]) return all[mood]; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
 const face = (tid, seed, mood) => { const src = photoOf(tid, seed, mood); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
 // vijf seconden na STOP valt de vraagtekst over het STOP-bord heen
-const vraagVal = q => { const rest = 5000 - (Date.now() - (pub.state?.n || 0)); return `<div class="vraagval" style="animation-${rest > 0 ? 'delay:' + rest + 'ms' : 'name:none'}">${esc(q.text)}</div>`; };
+const stopRest = () => Math.max(0, 5000 - (Date.now() - (pub.state?.n || 0)));
 const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr} <small>van ${q.inRound}</small></div>`;
 
 // wand der schande: de verdrietige foto krijgt elke keer een ander absurd effect
@@ -98,11 +98,11 @@ function view() {
       <div class="teams" style="--n:${Math.max(4, teams.length)}">${kaarten}</div>
       ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}</div>`;
   }
-  if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}">
+  if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}" style="--rest:${ph === 'closed' ? stopRest() : 0}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
-      <h1>${q.hide ? 'Vraag ' + q.nr : esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
+      <h1>${!q.hide ? esc(q.text) : ph === 'closed' ? `<span class="wissel"><span class="nr">Vraag ${q.nr}</span><span class="tekst">${esc(q.text)}</span></span>` : 'Vraag ' + q.nr}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
       <div class="worth">${fmtPts(q.points)}${q.textB ? ' + ' + fmtPts(q.pointsB) : ''} punt${q.points === 1 && !q.textB ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div>
-      ${ph === 'closed' ? '<div class="stopstamp">STOP!</div>' + vraagVal(q) : ''}</div>`;
+      ${ph === 'closed' && stopRest() > 0 ? `<div class="stopstamp" style="--rest:${stopRest()}ms">STOP!</div>` : ''}</div>`;
   if (ph === 'answer' && rv) {
     const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
     return `<div class="answer">${qhead(q)}<p class="qsmall">${esc(q.text)}</p>

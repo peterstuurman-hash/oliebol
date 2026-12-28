@@ -478,3 +478,15 @@ p.hint.center + .toon { display: flex; justify-content: center; }
 .lobby .tcard.nieuw { animation: kaartin .8s ease-in both; }
 .stopstamp { background: #b3121d; color: #fff; }
 .vraagval { position: absolute; left: 50%; top: 44%; width: 74vw; transform: translate(-50%, -50%); background: var(--sugar); color: #000; border: 1.2vh solid var(--gold); padding: 5vh 3vw; font-family: var(--display); text-transform: uppercase; font-size: 7vh; line-height: 1.05; box-shadow: 0 2.5vh 5vh #000b; z-index: 3; animation: val .7s cubic-bezier(.3, 0, .5, 1) both; }
+/* vijf seconden na STOP valt het bord weg en staat de vraag eronder */
+.vraagval { display: none; }
+.stopstamp { animation: val .7s cubic-bezier(.3, 0, .5, 1) both, wegval .6s ease-in var(--rest, 5s) forwards; }
+@keyframes wegval { to { transform: translate(-50%, 140vh); } }
+.wissel { display: grid; }
+.wissel > span { grid-area: 1 / 1; }
+.wissel .nr { animation: uit .01s linear var(--rest, 5s) forwards; }
+.wissel .tekst { opacity: 0; animation: aan .01s linear var(--rest, 5s) forwards; }
+@keyframes uit { to { opacity: 0; } }
+@keyframes aan { to { opacity: 1; } }
+.question.closed h1, .question.closed h2, .question.closed .worth { animation: helder .4s linear var(--rest, 5s) forwards; }
+@keyframes helder { to { opacity: 1; } }
