@@ -10,10 +10,8 @@ if (!params.get('demo')) localStorage.setItem('oliebol-sup', JSON.stringify({ gi
 
 const store = await createStore();
 const P = `pub/${gid}`, S = `secret/${gid}/${key}`;
-const st = { pub: {}, sec: {}, tab: params.get('tab') || localStorage.getItem('oliebol-tab') || 'setup' };
+const st = { pub: {}, sec: {}, tab: ({ setup: 'teams' })[params.get('tab') || localStorage.getItem('oliebol-tab')] || params.get('tab') || localStorage.getItem('oliebol-tab') || 'teams', menu: false, meer: false };
 const app = $('#app');
-$('#logo').innerHTML = OLIEBOL;
-$('#mode').textContent = store.mode === 'demo' ? 'supervisor · DEMOMODUS' : 'supervisor · online';
 
 const base = location.href.replace(/[^/]*$/, '').split('?')[0];
 const teamLink = (tid, code = st.pub.teams?.[tid]?.code) => `${base}team.html?g=${gid}&t=${tid}${code ? '&c=' + code : ''}`;
@@ -222,61 +220,76 @@ function judgeHtml(q) {
 
 function gameHtml() {
   const { pub, sec } = st, qs = questions(), phase = pub.state?.phase || 'lobby';
-  if (!qs.length || !teams().length) return `<section class="card"><p>Voeg eerst teams en vragen toe bij <b>Voorbereiden</b>.</p></section>`;
+  if (!qs.length || !teams().length) return `<section class="card center"><p>Nog geen teams of vragen.</p><button class="wide" data-tab="teams">Teams</button><button class="wide" data-tab="vragen">Vragen</button></section>`;
   if (!pub.meta?.started) {
-    const todo = teams().map(t => ({ t, n: MOODS.filter(m => pub.photos?.[t.id]?.[m.key] && pub.photook?.[t.id]?.[m.key]).length })).filter(x => x.n < MOODS.length);
-    return `<section class="card center"><p>${teams().length} teams, ${qs.length} vragen. Na de start kunnen captains hun teamnaam niet meer wijzigen.</p>
-      ${todo.length ? `<p class="devstate warn">Nog niet alle foto's zijn goedgekeurd:<br>${todo.map(x => `${esc(teamName(x.t))}: ${x.n} van 3`).join('<br>')}</p><p class="hint">Keur de foto's bij <b>Voorbereiden</b>.</p>` : ''}
-      <div class="klokrij">${pub.countdown?.end ? `<span>Aftelklok loopt op het scherm.</span><button data-act="cdstop">Stop aftelklok</button>` : `<span>De kwis start over</span><input id="cdmin" type="number" min="1" step="1" value="10"><span>minuten</span><button data-act="cdstart">Start aftelklok</button>`}</div>
-      <button class="big go" data-act="start" ${todo.length ? 'disabled' : ''}>${todo.length ? 'Eerst alle foto\'s goedkeuren' : 'Start het spel'}</button>
-      ${todo.length ? '<button class="ghost wide" data-act="forcestart">Noodknop: toch starten zonder alle foto\'s</button>' : ''}</section>`;
+    const todo = teams().filter(t => MOODS.some(m => !(pub.photos?.[t.id]?.[m.key] && pub.photook?.[t.id]?.[m.key])));
+    return `<section class="card center">
+      ${todo.length ? `<p class="devstate warn">Foto's nog niet klaar: ${todo.map(t => esc(teamName(t))).join(', ')}</p><button class="wide" data-tab="teams">Foto's keuren</button>` : ''}
+      <div class="klokrij">${pub.countdown?.end ? `<button data-act="cdstop">Stop aftelklok</button>` : `<input id="cdmin" type="number" min="1" step="1" value="10"><span>min</span><button data-act="cdstart">Start aftelklok</button>`}</div>
+      </section>
+      <button class="big go" data-act="start" ${todo.length ? 'disabled' : ''}>Start het spel</button>`;
   }
   const cur = pub.q && sec.questions?.[pub.q.id], next = nextQ();
   const roundShown = phase === 'round' && pub.state.round === next?.round;
   const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
   const nextBtn = !next ? '' : firstOfRound && !roundShown
-    ? `<button class="big drum" data-act="round">Toon RONDE ${next.round}</button><p class="hint center">Het scherm toont eerst alleen de ronde.</p>`
-    : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button><p class="hint center">${esc(next.text)}</p>${toonVink(next)}`;
+    ? `<button class="big drum" data-act="round">Toon ronde ${next.round}</button>`
+    : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big drum" data-act="drum">🥁 Tromgeroffel</button>` : nextBtn;
-  const qbox = cur ? `<section class="card qbox">
-      <div class="qmeta">Ronde ${cur.round} · vraag ${cur.nr} · ${cur.type}</div>
-      <p class="qtext">${esc(cur.text)}</p>
-      ${toonVink(cur)}
-      <p class="qans">Antwoord: <b>${esc(cur.answer.replaceAll('|', ' / '))}</b> <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${cur.points}"></label></p>
-      ${cur.textB ? `<p class="qtext sub">B. ${esc(cur.textB)}</p><p class="qans">Antwoord B: <b>${esc(cur.answerB.replaceAll('|', ' / '))}</b> <label>punten <input type="number" step="0.5" min="0" data-pts="pointsB" value="${cur.pointsB}"></label></p>` : ''}
-      ${cur.note ? `<p class="qnote">📝 ${esc(cur.note)}</p>` : ''}
-      ${musicHtml(cur)}</section>` : '';
-  const rank = () => `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(pub.teams, pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>`;
+  const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Stop</button></div>` : '';
+  const meer = q => `<button class="ghost meerknop" data-act="meer">${st.meer ? 'Minder' : 'Meer'}</button>${st.meer ? `<div class="meer">
+      ${toonVink(q)}
+      <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${q.points}"></label>
+      ${musicHtml(q)}</div>` : ''}`;
+  const antw = q => `<p class="qans">${esc(q.answer.replaceAll('|', ' / '))}</p>`;
 
-  return gamePhaseHtml({ phase, cur, next, nextBtn, after, qbox, rank }) + helpHtml(phase, cur);
+  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return nextBtn || `<section class="card center"><h2>Afgelopen</h2></section>`;
+  if (phase === 'question') return `<section class="card qbox">
+      <p class="qtext">${esc(cur.text)}</p>${antw(cur)}${cur.note ? `<p class="qnote">${esc(cur.note)}</p>` : ''}${speel(cur)}${meer(cur)}</section>
+    <section class="card binnen">${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live ${a.sent ? 'sent' : ''}"><span>${esc(teamName(t))}</span><i>${esc(a.a || '')}</i><b>${a.sent ? '✓' : ''}</b></div>`; }).join('')}</section>
+    <button class="big stop" data-act="stop">STOP</button>`;
+  if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${judgeHtml(cur)}
+      <button class="wide" data-act="auto">Neem voorstellen over</button></section>
+      <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>Toon antwoord</button>`; }
+  if (phase === 'answer') return `<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}`;
+  if (phase === 'wrong') return after;
+  if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
+  return `<section class="card center"><h2>Afgelopen</h2></section>`;
 }
 
-// vangnet: een stap terug, en links opnieuw sturen tijdens het spel
-function helpHtml(phase, cur) {
-  const back = !cur ? '' : phase === 'closed' ? 'Stap terug: heropen de vraag (STOP was te vroeg)'
-    : phase === 'answer' ? 'Stap terug: opnieuw keuren (antwoord weer verbergen)'
-    : phase === 'wrong' ? 'Stap terug: naar het goede antwoord' : '';
-  return `${back ? `<section class="card center"><button class="ghost wide" data-act="back">↩ ${back}</button></section>` : ''}
+// alles wat je tijdens het spel zelden nodig hebt staat in het menu
+function standHtml() {
+  return `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(st.pub.teams, st.pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>`;
+}
+function linksHtml() {
+  return `<section class="card"><h2>Groot scherm</h2>
+      <div class="row"><input readonly value="${esc(screenLink)}"><button data-act="copy" data-v="${esc(screenLink)}">Kopieer</button><a class="btn" target="_blank" href="${esc(screenLink)}">Open</a></div></section>
     <section class="card"><h2>Links en toestellen</h2>
-      <p class="hint">Link kwijt? Stuur hem opnieuw. Met <b>Nieuwe link</b> vervalt de oude link meteen en kan een ander toestel het team overnemen.</p>
-      ${teams().map(t => `<div class="team"><div class="jteam">${esc(teamName(t))}</div>${linkTools(t)}</div>`).join('')}
-    </section>`;
+      ${teams().map(t => `<div class="team"><div class="jteam">${esc(teamName(t))}</div>${linkTools(t)}</div>`).join('')}</section>`;
 }
-
-function gamePhaseHtml({ phase, cur, next, nextBtn, after, qbox, rank }) {
-  if (phase === 'lobby' || phase === 'round' || !cur) return `<section class="card center">${nextBtn}</section>${rank()}`;
-  if (phase === 'question') return `${qbox}<section class="card"><h2>Binnenkomende antwoorden</h2>
-      ${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live"><span>${esc(teamName(t))}</span><i>${esc([a.a, a.b].filter(Boolean).join(' / ')) || '…'}</i>${a.sent ? '<b class="tag goed">verstuurd</b>' : ''}</div>`; }).join('')}
-    </section><button class="big stop" data-act="stop">STOP</button>`;
-  if (phase === 'closed') { const ready = allJudged(cur); return `${qbox}<section class="card"><h2>Keuren</h2>${judgeHtml(cur)}
-      <button class="wide" data-act="auto">Neem voorstellen over (goed en fout)</button></section>
-      <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>${ready ? 'Toon het goede antwoord' : 'Keur eerst alle antwoorden'}</button>`; }
-  if (phase === 'answer') return `${qbox}<section class="card center"><button class="big shame" data-act="wrong">Toon de foute antwoorden</button>${after}</section>${rank()}`;
-  if (phase === 'wrong') return `${qbox}<section class="card center">${after}</section>${rank()}`;
-  if (phase === 'drum') return `<section class="card center"><p>Het tromgeroffel loopt…</p><button class="big go" data-act="go">GO! Toon de ${next ? 'tussenstand' : 'eindstand'}</button></section>`;
-  if (phase === 'standings') return `<section class="card center">${nextBtn}</section>${rank()}`;
-  return `<section class="card center"><h2>Het spel is afgelopen</h2><p>Gelukkig nieuwjaar!</p></section>${rank()}`;
+function pageHtml() {
+  if (st.tab === 'game') return gameHtml();
+  if (st.tab === 'stand') return standHtml();
+  if (st.tab === 'links') return linksHtml();
+  const [, , teamsSec, vragenSec, resetSec] = setupHtml().split(/(?=<section class="card">)/);
+  return st.tab === 'vragen' ? vragenSec + resetSec : teamsSec;
+}
+function statusText() {
+  const { pub } = st, ph = pub.state?.phase || 'lobby', q = pub.q;
+  if (st.tab !== 'game') return { teams: 'Teams', vragen: 'Vragen', links: 'Links', stand: 'Stand' }[st.tab] || '';
+  if (!pub.meta?.started) return 'Voor de start';
+  if (ph === 'round') return `Ronde ${pub.state.round}`;
+  if (ph === 'drum' || ph === 'standings') return 'Stand';
+  if (ph === 'final') return 'Eindstand';
+  return q && ph !== 'lobby' ? `Ronde ${q.round} · vraag ${q.nr}` : 'Spel';
+}
+function menuHtml() {
+  const ph = st.pub.state?.phase, terug = st.pub.meta?.started && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
+  const item = (tab, label) => `<button data-tab="${tab}" class="${st.tab === tab ? 'on' : ''}">${label}</button>`;
+  return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}
+    ${terug ? '<button data-act="back" class="menuback">↩ Eén stap terug</button>' : ''}
+    ${!st.pub.meta?.started && teams().length && questions().length ? '<button data-act="forcestart" class="menuback">Noodstart zonder foto\'s</button>' : ''}`;
 }
 
 let pending = false;
@@ -284,9 +297,10 @@ function render() {
   const a = document.activeElement;
   if (a && app.contains(a) && a.matches('input:not([type=file]):not([type=checkbox])')) { pending = true; return; }
   pending = false;
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
+  $('#status').textContent = statusText();
+  setHtml($('#menu'), menuHtml()); $('#menu').hidden = !st.menu;
   const y = scrollY;
-  setHtml(app, st.tab === 'setup' ? setupHtml() : gameHtml());
+  setHtml(app, pageHtml());
   scrollTo(0, y);
 }
 app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50));
@@ -296,6 +310,7 @@ const setPhase = (phase, extra = {}) => store.update(P, { state: { phase, n: Dat
 const stopMusic = () => ({ cmd: 'stop', n: Date.now() });
 
 const acts = {
+  meer() { st.meer = !st.meer; render(); },
   async copy(d) { try { await navigator.clipboard.writeText(d.v); toast('Link gekopieerd'); } catch { prompt('Kopieer de link:', d.v); } },
   addteam() { const order = Math.max(0, ...teams().map(t => t.order || 0)) + 1; store.set(`${P}/teams/${rid(8)}`, { order, name: '', members: '' }); },
   delteam(d) { if (confirm('Dit team verwijderen?')) store.update(P, { [`teams/${d.tid}`]: null, [`photos/${d.tid}`]: null }); },
@@ -364,9 +379,11 @@ const acts = {
 
 document.addEventListener('click', e => {
   const tab = e.target.closest('[data-tab]');
-  if (tab) { st.tab = tab.dataset.tab; if (!params.get('demo')) localStorage.setItem('oliebol-tab', st.tab); document.activeElement?.blur(); pending = false; return render(); }
+  if (e.target.closest('#burger')) { st.menu = !st.menu; return render(); }
+  if (st.menu && !e.target.closest('#menu')) { st.menu = false; render(); }
+  if (tab) { st.tab = tab.dataset.tab; st.menu = false; if (!params.get('demo')) localStorage.setItem('oliebol-tab', st.tab); document.activeElement?.blur(); pending = false; return render(); }
   const b = e.target.closest('[data-act]');
-  if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset);
+  if (b && !b.disabled) { if (b.closest('#menu')) { st.menu = false; st.tab = 'game'; render(); } acts[b.dataset.act]?.(b.dataset); }
 });
 
 app.addEventListener('change', async e => {

@@ -8,10 +8,8 @@
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="sup">
-<header class="top">
-  <div class="brand"><span id="logo"></span><div><b>De Paco Ciao Kwis</b><small id="mode">supervisor</small></div></div>
-  <nav><button data-tab="setup">Voorbereiden</button><button data-tab="game">Spel</button></nav>
-</header>
+<header class="top"><button id="burger" aria-label="Menu">☰</button><b id="status"></b><span class="topvul"></span></header>
+<nav id="menu" hidden></nav>
 <main id="app"></main>
 <div id="toast"></div>
 <script type="module" src="supervisor.js"></script>
