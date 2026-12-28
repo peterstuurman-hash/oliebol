@@ -90,7 +90,7 @@ function view() {
       <h1>De Paco Ciao <em>Kwis</em></h1>
       <p class="tagline">${pub.meta?.started ? 'De eerste vraag komt eraan. Zweethanden mogen.' : 'Wie is straks de slimste? En vooral: wie niet?'}</p>
       ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}
-      <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b><small>${esc([t.captain && '★ ' + t.captain, t.members].filter(Boolean).join(' · '))}</small></div>`).join('')}</div></div>`;
+      <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b></div>`).join('')}</div></div>`;
   if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
       <h1>${esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
