@@ -86,7 +86,7 @@ function rowsToQuestions(rows) {
     const pts = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 1 : n; };
     out[id] = { id, round, nr, type, text, answer: String(r.antwoord ?? '').trim(), points: pts(r.punten),
       textB: String(r.vraag_b ?? '').trim(), answerB: String(r.antwoord_b ?? '').trim(), pointsB: pts(r.punten_b),
-      music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim(), hide: /^(nee|n|0|false|niet)$/i.test(String(r.tonen ?? r.in_beeld ?? '').trim()), ...parseLink(r.link || r.video || r.youtube || r.spotify) };
+      music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim(), show: /^(ja|j|1|true|yes|x)$/i.test(String(r.tonen ?? r.in_beeld ?? '').trim()), ...parseLink(r.link || r.video || r.youtube || r.spotify) };
   }
   return splitFollowUps(out);
 }
@@ -129,7 +129,7 @@ function parseLink(s) {
   return {};
 }
 // bij muziekvragen staat "alleen geluid" standaard aan, tenzij de supervisor het uitzet
-const toonVink = q => `<label class="toon"><input type="checkbox" data-toon="${q.id}" ${q.hide ? '' : 'checked'}> vraag in beeld</label>`;
+const toonVink = q => `<label class="toon"><input type="checkbox" data-toon="${q.id}" ${q.show ? 'checked' : ''}> vraag in beeld</label>`;
 const soundOnly = q => q.sound ?? q.type === 'muziek';
 const HEAD = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'vraag_b', 'antwoord_b', 'punten_b', 'muziek', 'start', 'eind', 'loop', 'notitie', 'link', 'tonen'];
 const DEMO = [
@@ -312,7 +312,7 @@ const acts = {
   show() {
     const q = nextQ(); if (!q) return;
     const inRound = questions().filter(x => x.round === q.round).length;
-    store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, hide: !!q.hide, inRound },
+    store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, hide: !q.show, inRound },
       reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
   play() { const q = st.sec.questions[st.pub.q.id]; if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!soundOnly(q), n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
@@ -374,7 +374,7 @@ app.addEventListener('change', async e => {
   if (t.dataset.field) return store.set(`${P}/teams/${t.dataset.tid}/${t.dataset.field}`, t.value.trim());
   if (t.dataset.pts) { const v = parseFloat(t.value) || 0, id = st.pub.q.id; return store.update('', { [`${S}/questions/${id}/${t.dataset.pts}`]: v, [`${P}/q/${t.dataset.pts}`]: v }); }
   if (t.dataset.photo && t.files[0]) { try { await store.set(`${P}/photos/${t.dataset.photo}/${rid(6)}`, await toDataUrl(t.files[0])); toast('Foto opgeslagen'); } catch { toast('Foto lukte niet'); } return; }
-  if (t.dataset.toon) { const id = t.dataset.toon, up = { [`${S}/questions/${id}/hide`]: !t.checked }; if (st.pub.q?.id === id) up[`${P}/q/hide`] = !t.checked; return store.update('', up); }
+  if (t.dataset.toon) { const id = t.dataset.toon, up = { [`${S}/questions/${id}/show`]: t.checked }; if (st.pub.q?.id === id) up[`${P}/q/hide`] = !t.checked; return store.update('', up); }
   if (t.dataset.q === 'link') { const l = parseLink(t.value); return store.update(`${S}/questions/${st.pub.q.id}`, { video: l.video || null, spotify: l.spotify || null }); }
   if (t.dataset.q) { const v = t.type === 'checkbox' ? t.checked : (parseFloat(t.value) || 0); return store.set(`${S}/questions/${st.pub.q.id}/${t.dataset.q}`, v); }
   if ('upload' in t.dataset && t.files[0]) {
