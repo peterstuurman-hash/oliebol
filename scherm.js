@@ -63,6 +63,8 @@ $('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remo
 /* ---------- beeld ---------- */
 const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (mood && all[mood] && ok[mood]) return all[mood]; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
 const face = (tid, seed, mood) => { const src = photoOf(tid, seed, mood); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
+// vijf seconden na STOP valt de vraagtekst over het STOP-bord heen
+const vraagVal = q => { const rest = 5000 - (Date.now() - (pub.state?.n || 0)); return `<div class="vraagval" style="animation-${rest > 0 ? 'delay:' + rest + 'ms' : 'name:none'}">${esc(q.text)}</div>`; };
 const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr} <small>van ${q.inRound}</small></div>`;
 
 // wand der schande: de verdrietige foto krijgt elke keer een ander absurd effect
@@ -100,10 +102,10 @@ function view() {
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
       <h1>${q.hide ? 'Vraag ' + q.nr : esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
       <div class="worth">${fmtPts(q.points)}${q.textB ? ' + ' + fmtPts(q.pointsB) : ''} punt${q.points === 1 && !q.textB ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div>
-      ${ph === 'closed' ? '<div class="stopstamp">STOP!</div>' : ''}</div>`;
+      ${ph === 'closed' ? '<div class="stopstamp">STOP!</div>' + vraagVal(q) : ''}</div>`;
   if (ph === 'answer' && rv) {
     const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
-    return `<div class="answer">${qhead(q)}${q.hide ? '' : `<p class="qsmall">${esc(q.text)}</p>`}
+    return `<div class="answer">${qhead(q)}<p class="qsmall">${esc(q.text)}</p>
       <h1>${esc(rv.answer)}</h1>${rv.answerB ? `<h2><span>B</span>${esc(rv.answerB)}</h2>` : ''}
       <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">Niemand goed</p>`}</div></div>`;
   }
