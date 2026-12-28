@@ -80,7 +80,7 @@ function rankHtml(final) {
     <h1>${final ? 'De eindstand' : `Tussenstand na ronde ${pub.q?.round ?? ''}`}</h1>
     <ol>${r.map((t, i) => `<li class="${i === 0 ? 'first' : i === n - 1 && n > 1 ? 'last' : ''}" style="animation-delay:${(n - 1 - i) * (final ? 2 : 1.1)}s">
       <span class="pos">${i + 1}</span>${face(t.id, 'rank', i === 0 ? 'blij' : i === n - 1 && n > 1 ? 'boos' : i < n / 2 ? 'blij' : 'sip')}
-      <span class="who"><b>${esc(teamName(t))}</b><small>${i === 0 ? (final ? 'DE SLIMSTE OLIEBOL' : 'Voorlopig de slimste oliebol') : i === n - 1 && n > 1 ? pick(LAST_PLACE, t.id + (pub.q?.round || '')) : esc(t.members || '')}</small></span>
+      <span class="who"><b>${esc(teamName(t))}</b></span>
       ${final ? '' : `<span class="delta">+${fmtPts(t.round)}</span>`}<span class="pts">${fmtPts(t.total)}</span></li>`).join('')}</ol></div>`;
 }
 
@@ -93,7 +93,6 @@ function view() {
     const kaarten = klaar.map(t => { const nieuw = !getoond.has(t.id); getoond.add(t.id); return `<div class="tcard ${nieuw ? 'nieuw' : ''}">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b></div>`; }).join('');
     return `<div class="lobby">
       <h1>De Paco Ciao <em>Kwis</em></h1>
-      ${pub.meta?.started ? '<p class="tagline">De eerste vraag komt eraan. Zweethanden mogen.</p>' : ''}
       <div class="teams" style="--n:${Math.max(4, teams.length)}">${kaarten}</div>
       ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}</div>`;
   }
@@ -101,23 +100,22 @@ function view() {
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
       <h1>${esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
       <div class="worth">${fmtPts(q.points)}${q.textB ? ' + ' + fmtPts(q.pointsB) : ''} punt${q.points === 1 && !q.textB ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div>
-      ${ph === 'closed' ? '<div class="stopstamp">STOP!</div><p class="jury">De jury beraadt zich. Smeekbedes worden genegeerd.</p>' : ''}</div>`;
+      ${ph === 'closed' ? '<div class="stopstamp">STOP!</div>' : ''}</div>`;
   if (ph === 'answer' && rv) {
     const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
     return `<div class="answer">${qhead(q)}<p class="qsmall">${esc(q.text)}</p>
       <h1>${esc(rv.answer)}</h1>${rv.answerB ? `<h2><span>B</span>${esc(rv.answerB)}</h2>` : ''}
-      <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">${pick(NOBODY, q.id)}</p>`}</div>
-      ${good.length ? `<p class="jury">${pick(PRAISE, q.id)}</p>` : ''}</div>`;
+      <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">Niemand goed</p>`}</div></div>`;
   }
   if (ph === 'wrong' && rv) {
     const bad = teams.filter(t => { const r = rv.results?.[t.id]; return r && (!r.okA || (q.textB && !r.okB)); });
     return `<div class="wrong"><h1>De wand der schande</h1><p class="qsmall">Het was dus: <b>${esc(rv.answer)}${rv.answerB ? ' / ' + esc(rv.answerB) : ''}</b></p>
       <div class="shame">${bad.length ? bad.map((t, i) => { const r = rv.results[t.id]; const said = [!r.okA ? r.a : null, q.textB && !r.okB ? r.b : null].filter(x => x !== null); const empty = said.every(s => !s);
         return `<div class="scard" style="animation-delay:${i * 0.9}s;--tilt:${(hash(t.id + q.id) % 7) - 3}deg">${absurd(t.id, q.id + 'w')}
-          <div><b>${esc(t.captain ? t.captain + " van " + teamName(t) : teamName(t))},</b><span class="serious">${empty ? "waar is je antwoord?" : pick(SERIOUS, t.id + q.id)}</span><q>${empty ? "…" : esc(said.filter(Boolean).join(" / "))}</q><small>${pick(empty ? ROAST_EMPTY : ROAST_WRONG, q.id + t.id)}</small></div></div>`; }).join('')
+          <div><b>${esc(t.captain ? t.captain + " van " + teamName(t) : teamName(t))}</b><q>${empty ? "niets ingevuld" : esc(said.filter(Boolean).join(" / "))}</q></div></div>`; }).join('')
         : '<p class="nobody">Niemand fout?! Verdacht. De jury controleert de telefoons.</p>'}</div></div>`;
   }
-  if (ph === 'drum') return `<div class="drum"><div class="drums">🥁</div><h1>Tromgeroffel…</h1><p class="jury">Wie staat er voor? En wie moet zich schamen?</p></div>`;
+  if (ph === 'drum') return `<div class="drum"><div class="drums">🥁</div><h1>Tromgeroffel…</h1></div>`;
   if (ph === 'standings') return rankHtml(false);
   if (ph === 'final') return rankHtml(true) + '<div class="fireworks"><i></i><i></i><i></i><i></i><i></i></div>';
   return '';

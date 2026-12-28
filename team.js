@@ -66,8 +66,7 @@ function view() {
   if ((ph === 'answer' || ph === 'wrong') && r) {
     const good = r.pts > 0, empty = !r.a && !r.b;
     return kaart(`<h2>${good ? '+' + fmtPts(r.pts) : 'Fout'}</h2>
-      <p class="given">${esc(st.reveal.answer)}${st.reveal.answerB ? ' / ' + esc(st.reveal.answerB) : ''}</p>
-      <p class="roast">${pick(good ? PRAISE : empty ? ROAST_EMPTY : ROAST_WRONG, q.id + tid)}</p>`, good ? 'win' : 'lose');
+      <p class="given">${esc(st.reveal.answer)}${st.reveal.answerB ? ' / ' + esc(st.reveal.answerB) : ''}</p>`, good ? 'win' : 'lose');
   }
   if (ph === 'standings' || ph === 'final') {
     const all = Object.entries(st.scores || {}).sort((a, b) => b[1].total - a[1].total);
