@@ -86,7 +86,7 @@ function rowsToQuestions(rows) {
     const pts = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 1 : n; };
     out[id] = { id, round, nr, type, text, answer: String(r.antwoord ?? '').trim(), points: pts(r.punten),
       textB: String(r.vraag_b ?? '').trim(), answerB: String(r.antwoord_b ?? '').trim(), pointsB: pts(r.punten_b),
-      music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim(), ...parseLink(r.link || r.video || r.youtube || r.spotify) };
+      music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim(), hide: /^(nee|n|0|false|niet)$/i.test(String(r.tonen ?? r.in_beeld ?? '').trim()), ...parseLink(r.link || r.video || r.youtube || r.spotify) };
   }
   return splitFollowUps(out);
 }
@@ -129,8 +129,9 @@ function parseLink(s) {
   return {};
 }
 // bij muziekvragen staat "alleen geluid" standaard aan, tenzij de supervisor het uitzet
+const toonVink = q => `<label class="toon"><input type="checkbox" data-toon="${q.id}" ${q.hide ? '' : 'checked'}> vraag in beeld</label>`;
 const soundOnly = q => q.sound ?? q.type === 'muziek';
-const HEAD = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'vraag_b', 'antwoord_b', 'punten_b', 'muziek', 'start', 'eind', 'loop', 'notitie', 'link'];
+const HEAD = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'vraag_b', 'antwoord_b', 'punten_b', 'muziek', 'start', 'eind', 'loop', 'notitie', 'link', 'tonen'];
 const DEMO = [
   [1, 1, 'open', 'Welke stad is de hoofdstad van Australië?', 'Canberra', 1, '', '', '', '', '', '', ''],
   [1, 2, 'open', 'Wie schilderde De Nachtwacht?', 'Rembrandt|Rembrandt van Rijn', 1, 'In welk jaar was het schilderij af?', '1642', 2, '', '', '', ''],
@@ -188,7 +189,7 @@ function setupHtml() {
       <button data-act="template">Download sjabloon</button>
       <button class="ghost" data-act="demo">Voorbeeldvragen</button>
     </div>
-    ${qs.length ? `<details><summary>Bekijk de vragen</summary><ol class="qlist">${qs.map(q => `<li><b>R${q.round}.${q.nr}</b> ${esc(q.text)} <i>${esc(firstAnswer(q.answer))}</i> <span class="tag">${fmtPts(q.points)} pt</span>${q.textB ? ` <span class="tag">B: ${esc(firstAnswer(q.answerB))} · ${fmtPts(q.pointsB)} pt</span>` : ''}${q.type !== 'open' ? ` <span class="tag">${q.type}${q.music ? ' ♪ ' + esc(q.music) : ''}</span>` : ''}</li>`).join('')}</ol></details>` : ''}
+    ${qs.length ? `<details><summary>Bekijk de vragen</summary><ol class="qlist">${qs.map(q => `<li>${toonVink(q)} <b>R${q.round}.${q.nr}</b> ${esc(q.text)} <i>${esc(firstAnswer(q.answer))}</i> <span class="tag">${fmtPts(q.points)} pt</span>${q.textB ? ` <span class="tag">B: ${esc(firstAnswer(q.answerB))} · ${fmtPts(q.pointsB)} pt</span>` : ''}${q.type !== 'open' ? ` <span class="tag">${q.type}${q.music ? ' ♪ ' + esc(q.music) : ''}</span>` : ''}</li>`).join('')}</ol></details>` : ''}
   </section>
   <section class="card">
     <button class="ghost danger" data-act="reset">Alles wissen en opnieuw beginnen</button>
@@ -235,12 +236,13 @@ function gameHtml() {
   const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
   const nextBtn = !next ? '' : firstOfRound && !roundShown
     ? `<button class="big drum" data-act="round">Toon RONDE ${next.round}</button><p class="hint center">Het scherm toont eerst alleen de ronde.</p>`
-    : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button><p class="hint center">${esc(next.text)}</p>`;
+    : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button><p class="hint center">${esc(next.text)}</p>${toonVink(next)}`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big drum" data-act="drum">🥁 Tromgeroffel</button>` : nextBtn;
   const qbox = cur ? `<section class="card qbox">
       <div class="qmeta">Ronde ${cur.round} · vraag ${cur.nr} · ${cur.type}</div>
       <p class="qtext">${esc(cur.text)}</p>
+      ${toonVink(cur)}
       <p class="qans">Antwoord: <b>${esc(cur.answer.replaceAll('|', ' / '))}</b> <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${cur.points}"></label></p>
       ${cur.textB ? `<p class="qtext sub">B. ${esc(cur.textB)}</p><p class="qans">Antwoord B: <b>${esc(cur.answerB.replaceAll('|', ' / '))}</b> <label>punten <input type="number" step="0.5" min="0" data-pts="pointsB" value="${cur.pointsB}"></label></p>` : ''}
       ${cur.note ? `<p class="qnote">📝 ${esc(cur.note)}</p>` : ''}
@@ -310,7 +312,7 @@ const acts = {
   show() {
     const q = nextQ(); if (!q) return;
     const inRound = questions().filter(x => x.round === q.round).length;
-    store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, inRound },
+    store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, hide: !!q.hide, inRound },
       reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
   play() { const q = st.sec.questions[st.pub.q.id]; if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!soundOnly(q), n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
@@ -372,6 +374,7 @@ app.addEventListener('change', async e => {
   if (t.dataset.field) return store.set(`${P}/teams/${t.dataset.tid}/${t.dataset.field}`, t.value.trim());
   if (t.dataset.pts) { const v = parseFloat(t.value) || 0, id = st.pub.q.id; return store.update('', { [`${S}/questions/${id}/${t.dataset.pts}`]: v, [`${P}/q/${t.dataset.pts}`]: v }); }
   if (t.dataset.photo && t.files[0]) { try { await store.set(`${P}/photos/${t.dataset.photo}/${rid(6)}`, await toDataUrl(t.files[0])); toast('Foto opgeslagen'); } catch { toast('Foto lukte niet'); } return; }
+  if (t.dataset.toon) { const id = t.dataset.toon, up = { [`${S}/questions/${id}/hide`]: !t.checked }; if (st.pub.q?.id === id) up[`${P}/q/hide`] = !t.checked; return store.update('', up); }
   if (t.dataset.q === 'link') { const l = parseLink(t.value); return store.update(`${S}/questions/${st.pub.q.id}`, { video: l.video || null, spotify: l.spotify || null }); }
   if (t.dataset.q) { const v = t.type === 'checkbox' ? t.checked : (parseFloat(t.value) || 0); return store.set(`${S}/questions/${st.pub.q.id}/${t.dataset.q}`, v); }
   if ('upload' in t.dataset && t.files[0]) {

@@ -98,12 +98,12 @@ function view() {
   }
   if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
-      <h1>${esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
+      <h1>${q.hide ? 'Vraag ' + q.nr : esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
       <div class="worth">${fmtPts(q.points)}${q.textB ? ' + ' + fmtPts(q.pointsB) : ''} punt${q.points === 1 && !q.textB ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div>
       ${ph === 'closed' ? '<div class="stopstamp">STOP!</div>' : ''}</div>`;
   if (ph === 'answer' && rv) {
     const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
-    return `<div class="answer">${qhead(q)}<p class="qsmall">${esc(q.text)}</p>
+    return `<div class="answer">${qhead(q)}${q.hide ? '' : `<p class="qsmall">${esc(q.text)}</p>`}
       <h1>${esc(rv.answer)}</h1>${rv.answerB ? `<h2><span>B</span>${esc(rv.answerB)}</h2>` : ''}
       <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">Niemand goed</p>`}</div></div>`;
   }
