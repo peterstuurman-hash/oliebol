@@ -62,23 +62,12 @@ function view() {
   const mine = `<p class="given">${esc(st.mine?.a) || '–'}${q.textB ? ' / ' + (esc(st.mine?.b) || '–') : ''}</p>`;
   if (ph === 'question') return kaart(`<h2>Verstuurd</h2>${mine}`);
   if (ph === 'closed') return kaart(`<h2 class="stoptxt">STOP</h2>${mine}`);
-  const r = st.reveal?.results?.[tid];
-  if ((ph === 'answer' || ph === 'wrong') && r) {
-    const good = r.pts > 0, empty = !r.a && !r.b;
-    return kaart(`<h2>${good ? '+' + fmtPts(r.pts) : 'Fout'}</h2>
-      <p class="given">${esc(st.reveal.answer)}${st.reveal.answerB ? ' / ' + esc(st.reveal.answerB) : ''}</p>`, good ? 'win' : 'lose');
-  }
-  if (ph === 'standings' || ph === 'final') {
-    const all = Object.entries(st.scores || {}).sort((a, b) => b[1].total - a[1].total);
-    const pos = all.findIndex(([id]) => id === tid) + 1;
-    return kaart(`<p class="pos">${pos || '?'}<small>e van ${all.length}</small></p>`);
-  }
   return kaart('<h2>Kijk naar het scherm</h2>');
 }
 
 function render() {
   $('#tname').textContent = st.team ? teamName(st.team) : '';
-  $('#score').textContent = st.meta?.started && st.scores?.[tid] ? fmtPts(st.scores[tid].total) + ' pt' : '';
+  $('#score').textContent = '';
   setHtml(app, view());
   for (const id of ['a', 'b']) { const el = $('#' + id); if (el && !el.value && draft[id]) el.value = draft[id]; }
 }
