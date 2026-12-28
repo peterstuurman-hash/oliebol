@@ -88,7 +88,18 @@ function rowsToQuestions(rows) {
       textB: String(r.vraag_b ?? '').trim(), answerB: String(r.antwoord_b ?? '').trim(), pointsB: pts(r.punten_b),
       music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim(), ...parseLink(r.link || r.video || r.youtube || r.spotify) };
   }
-  return out;
+  return splitFollowUps(out);
+}
+// Een vervolgvraag is gewoon de volgende vraag: eigen nummer, eigen STOP, eigen punten.
+function splitFollowUps(qs) {
+  const res = {}, count = {};
+  const add = q => { q.nr = count[q.round] = (count[q.round] || 0) + 1; q.id = `r${q.round}q${q.nr}`; res[q.id] = q; };
+  for (const q of Object.values(qs).sort((a, b) => a.round - b.round || a.nr - b.nr)) {
+    const { textB, answerB, pointsB } = q;
+    add({ ...q, textB: '', answerB: '', pointsB: 1 });
+    if (textB) add({ ...q, type: 'open', text: textB, answer: answerB, points: pointsB, textB: '', answerB: '', pointsB: 1, music: '', video: null, spotify: null, start: 0, end: null, loop: false, note: 'Vervolgvraag' });
+  }
+  return res;
 }
 // Tekstformaat: "1-2 Muziekvraag: Titel van de plaat?   (Africa)   Toto   [africa.mp3 30-45 loop]"
 function textToQuestions(text) {

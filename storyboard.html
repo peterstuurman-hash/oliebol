@@ -56,14 +56,14 @@ const fotos = tid => ({ blij: foto(KLEUR[tid], 'M105 175 Q150 225 195 175', 'jui
 const TEAMS = { t1: { order: 1, name: 'De Vuurpijlen', captain: 'Peter', members: 'Anna, Bram', dev }, t2: { order: 2, name: 'Knalfuif', captain: 'Sanne', members: 'Daan, Eva', dev }, t3: { order: 3, name: 'Team Bubbels', captain: 'Joris', members: 'Fleur, Gijs', dev }, t4: { order: 4, name: 'De Appelflappen', captain: 'Lot', members: 'Hugo, Iris', dev } };
 const QS = {
   r1q1: { id: 'r1q1', round: 1, nr: 1, type: 'open', text: 'Welke stad is de hoofdstad van Australië?', answer: 'Canberra', points: 1, textB: '', answerB: '', pointsB: 1, music: '', start: 0, end: null, loop: false, note: '' },
-  r1q2: { id: 'r1q2', round: 1, nr: 2, type: 'open', text: 'Wie schilderde De Nachtwacht?', answer: 'Rembrandt|Rembrandt van Rijn', points: 1, textB: 'In welk jaar was het schilderij af?', answerB: '1642', pointsB: 2, music: '', start: 0, end: null, loop: false, note: '' },
+  r1q2: { id: 'r1q2', round: 1, nr: 2, type: 'open', text: 'Wie schilderde De Nachtwacht?', answer: 'Rembrandt|Rembrandt van Rijn', points: 1, textB: '', answerB: '', pointsB: 1, music: '', start: 0, end: null, loop: false, note: '' },
   r1q3: { id: 'r1q3', round: 1, nr: 3, type: 'muziek', text: 'Welke artiest hoor je?', answer: 'ABBA', points: 1, textB: '', answerB: '', pointsB: 1, music: '', video: 'XXXXXXXXXXX', start: 12, end: 22, loop: false, note: 'Fragment uit het refrein' },
   r2q1: { id: 'r2q1', round: 2, nr: 1, type: 'benadering', text: 'Hoeveel oliebollen eet Nederland rond oud en nieuw? (in miljoenen)', answer: '130', points: 2, textB: '', answerB: '', pointsB: 1, music: '', start: 0, end: null, loop: false, note: '' },
 };
 const pubQ = id => { const q = QS[id]; return { id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB, points: q.points, pointsB: q.pointsB, music: q.type === 'muziek', inRound: 3 }; };
 const clone = o => JSON.parse(JSON.stringify(o));
 const ANT1 = { t1: { a: 'Canberra', sent: true }, t2: { a: 'Sydney', sent: true }, t3: { a: 'Melbourne' }, t4: { a: '' } };
-const ANT2 = { t1: { a: 'Rembrandt', b: '1642', sent: true }, t2: { a: 'Rembrant', b: '1650', sent: true }, t3: { a: 'Vermeer', b: '' }, t4: { a: '', b: '' } };
+const ANT2 = { t1: { a: 'Rembrandt', sent: true }, t2: { a: 'Rembrant', sent: true }, t3: { a: 'Vermeer' }, t4: { a: '' } };
 const REV1 = { qid: 'r1q1', answer: 'Canberra', answerB: '', results: { t1: { a: 'Canberra', b: '', okA: true, okB: false, pts: 1 }, t2: { a: 'Sydney', b: '', okA: false, okB: false, pts: 0 }, t3: { a: 'Melbourne', b: '', okA: false, okB: false, pts: 0 }, t4: { a: '', b: '', okA: false, okB: false, pts: 0 } } };
 const SCORES = { t1: { total: 7, round: 4 }, t2: { total: 5, round: 2 }, t3: { total: 3, round: 1 }, t4: { total: 1, round: 0 } };
 
@@ -97,7 +97,7 @@ const SPELLEN = {
   vervallen: spel({ fix: p => { p.teams.t1.code = 'nieuw1'; } }),
   toestel: spel({ fix: p => { p.teams.t1.dev = 'ander-toestel'; } }),
   voorb: spel({ pub: { meta: null, scores: null }, fix: p => { p.photook.t2 = { blij: true }; p.photos.t3 = { blij: p.photos.t3.blij }; p.photook.t3 = null; p.photos.t4 = null; p.photook.t4 = null; p.blocked = { t2: now }; } }),
-  keuren: spel({ pub: vraag('r1q2', 'closed', { answers: { r1q2: ANT2 } }), sec: { judg: { r1q2: { t1: { a: true, b: true } } } } }),
+  keuren: spel({ pub: vraag('r1q2', 'closed', { answers: { r1q2: ANT2 } }), sec: { judg: { r1q2: { t1: { a: true } } } } }),
   startronde: spel({ pub: { scores: null } }),
 };
 let db = {}; try { db = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
@@ -115,7 +115,6 @@ const LIJST = {
     ['Lobby', 'Voor de start: logo, naam en de teams met hun juichende foto.', S('lobby')],
     ['Ronde-aankondiging', 'Na "Toon RONDE 1". Alleen de ronde, nog geen vraag.', S('ronde')],
     ['Vraag', 'Na "Start vraag". Links de teams met lampje: groen is in de app, rood is weg.', S('vraag')],
-    ['Vraag met B-deel', 'De B-vraag staat er direct onder met eigen punten.', S('vraagb')],
     ['STOP', 'Na STOP. De jury kijkt na.', S('stop')],
     ['Het goede antwoord', 'Met de teams die het goed hadden en hun juichende foto.', S('antwoord')],
     ['Niemand goed', 'De grove variant als geen enkel team het goed had.', S('niemand')],
@@ -130,9 +129,7 @@ const LIJST = {
     ['Klaar', 'Keurt de jury een foto af, dan springt de app terug naar C2.', C('klaar')],
     ['Spel begonnen', 'Wachten op de eerste vraag.', C('startronde')],
     ['Ronde-aankondiging', 'Tegelijk met het grote scherm.', C('ronde')],
-    ['Vraag', 'Vraag zonder B-deel: antwoord en Verstuur.', C('vraag', '&_=x'), 't3'],
-    ['Vraag A', 'Vraag met B-deel: eerst alleen A.', C('vraagb')],
-    ['Vraag B', 'Daarna alleen B, met terugknop.', C('vraagb', '&part=b')],
+    ['Vraag', 'De vraag, één wit invulvak en Verstuur. Een vervolgvraag is gewoon de volgende vraag.', C('vraag', '&_=x'), 't3'],
     ['Verstuurd', 'Na Verstuur.', C('verstuurd')],
     ['STOP', 'Na STOP: wat er stond telt.', C('stop')],
     ['Goed', 'Uitslag bij een goed antwoord.', C('antwoord')],

@@ -438,3 +438,8 @@ body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phas
 .team-app #tname { font-family: var(--display); text-transform: uppercase; font-size: 30px; line-height: 1; color: var(--sugar); }
 .team-app .card h2 { margin-bottom: 18px; }
 .team-app .card.center > :last-child { margin-bottom: 0; }
+
+/* captain-app: duidelijk wit invulvak en een lichte, goed leesbare vraagregel */
+.team-app input, .team-app input.answer { border: 2px solid #FCF1E1; background: #000; color: #fff; border-radius: 4px; }
+.team-app input:focus { border-color: #fff; box-shadow: 0 0 0 3px #FCF1E155; outline: none; }
+.team-app .qmeta { font-family: 'Literata', Georgia, serif; font-weight: 400; text-transform: uppercase; letter-spacing: .16em; font-size: 24px; color: #FCF1E1; border-bottom: 1px solid #FCF1E166; padding-bottom: 10px; margin-bottom: 16px; }
