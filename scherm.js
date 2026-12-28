@@ -5,6 +5,7 @@ const stage = $('#stage'), strip = $('#strip'), player = $('#player');
 $('#glogo').innerHTML = OLIEBOL;
 const store = await createStore();
 let pub = {};
+const getoond = new Set(); // teams waarvan de kaart al in de lobby staat
 if (params.get('sb')) $('#gate').hidden = true; // storyboard: geen startscherm
 
 /* ---------- geluid ---------- */
@@ -86,11 +87,16 @@ function rankHtml(final) {
 function view() {
   const ph = pub.state?.phase || 'lobby', q = pub.q, teams = sortTeams(pub.teams), rv = pub.reveal;
   if (pub.meta?.started && ph === 'round') return `<div class="roundcard"><p class="jury">De Paco Ciao Kwis</p><h1>Ronde <em>${pub.state.round}</em></h1><div class="worth">${pub.state.count} vragen</div></div>`;
-  if (!pub.meta?.started || ph === 'lobby' || !q) return `<div class="lobby">
+  if (!pub.meta?.started || ph === 'lobby' || !q) {
+    // een teamkaart komt pas in beeld als het team klaar is: naam en drie goedgekeurde foto's
+    const klaar = teams.filter(t => pub.meta?.started || (t.name && ['blij', 'sip', 'boos'].every(m => pub.photos?.[t.id]?.[m] && pub.photook?.[t.id]?.[m])));
+    const kaarten = klaar.map(t => { const nieuw = !getoond.has(t.id); getoond.add(t.id); return `<div class="tcard ${nieuw ? 'nieuw' : ''}">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b></div>`; }).join('');
+    return `<div class="lobby">
       <h1>De Paco Ciao <em>Kwis</em></h1>
-      <p class="tagline">${pub.meta?.started ? 'De eerste vraag komt eraan. Zweethanden mogen.' : 'Wie is straks de slimste? En vooral: wie niet?'}</p>
-      ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}
-      <div class="teams">${teams.map(t => `<div class="tcard">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b></div>`).join('')}</div></div>`;
+      ${pub.meta?.started ? '<p class="tagline">De eerste vraag komt eraan. Zweethanden mogen.</p>' : ''}
+      <div class="teams" style="--n:${Math.max(4, teams.length)}">${kaarten}</div>
+      ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}</div>`;
+  }
   if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
       <h1>${esc(q.text)}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}

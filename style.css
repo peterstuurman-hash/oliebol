@@ -450,3 +450,16 @@ body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phas
 .lobby .tcard .face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; outline: 0; box-shadow: none; padding: 0; display: grid; place-items: center; background: var(--sugar); }
 .lobby .tcard .face.none svg { width: 60%; height: auto; }
 .lobby .tcard b { position: absolute; left: 0; right: 0; bottom: 0; padding: 7vh 1vw 1.6vh; color: #fff; font-family: var(--display); font-size: 4.6vh; line-height: .95; text-transform: uppercase; text-align: center; background: linear-gradient(to top, #000e 0%, #000a 45%, #0000 100%); text-shadow: 0 .3vh .8vh #000; overflow-wrap: anywhere; }
+
+/* lobby: kaart verschijnt als een team klaar is; startklok klein onderaan */
+.lobby .tcard.nieuw { animation: kaartin .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes kaartin { from { opacity: 0; transform: translateY(8vh) scale(.6) rotate(-6deg); } to { opacity: 1; transform: none; } }
+.lobby .teams { min-height: 30vh; }
+.lobby .startklok { position: fixed; left: 0; right: 0; bottom: 4vh; margin: 0; font-size: 2.6vh; letter-spacing: .14em; color: var(--sugar); opacity: .9; }
+.lobby .startklok b { font-size: 3.4vh; margin-left: .8vw; color: var(--sugar); }
+/* tot zes teamkaarten naast elkaar op één rij */
+.lobby .teams { flex-wrap: nowrap; gap: 1.6vw; }
+.lobby .tcard { width: min(calc((90vw - (var(--n, 4) - 1) * 1.6vw) / var(--n, 4)), 36vh); min-width: 0; flex: none; }
+.lobby .tcard b { font-size: clamp(2.4vh, calc(26vw / var(--n, 4)), 4.6vh); padding-top: 6vh; }
+.lobby .startklok { position: static; margin: 5vh 0 0; }
+.lobby .tcard b { font-size: min(calc(11.5vw / var(--n, 4)), 4.6vh); overflow-wrap: break-word; padding: 6vh .4vw 1.4vh; }
