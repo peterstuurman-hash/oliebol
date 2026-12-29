@@ -516,3 +516,25 @@ p.hint.center + .toon { display: flex; justify-content: center; }
 
 /* antwoord in hetzelfde kader als de vraag, zonder vraagtekst */
 .answer h1 { background: var(--sugar); color: #000; border: 1.2vh solid var(--gold); border-radius: 0; padding: 5vh 4vw; box-shadow: 0 2vh 4vh #000a, inset 0 0 0 .3vh #7a5a30; font-size: 11vh; }
+
+/* één vast kader voor vraagnummer, vraag en antwoord; STOP bedekt het hele kader */
+#stage > .question, #stage > .answer { align-self: start; position: relative; padding-top: 5vh; }
+#stage > .question.closed, #stage > .answer { animation: none; }
+.vakwrap { position: relative; height: 42vh; margin: 0 auto; width: 100%; }
+.question h1.vak, .answer h1.vak { height: 100%; width: 100%; box-sizing: border-box; margin: 0; padding: 2vh 4vw; display: flex; align-items: center; justify-content: center; line-height: 1.1; overflow: hidden; animation: none; opacity: 1; }
+.vak .antw { opacity: 0; animation: aan .5s ease-out forwards; }
+.onder { height: 26vh; margin-top: 3vh; display: flex; align-items: flex-start; justify-content: center; }
+.question .note { position: absolute; right: 2vw; top: 1vh; font-size: 7vh; }
+.vakwrap .stopstamp { left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 26vh; line-height: 1; transform: none; animation: valvak .7s cubic-bezier(.3, 0, .5, 1) both, wegvalvak .6s ease-in var(--rest, 5s) forwards; z-index: 3; }
+@keyframes valvak { 0% { transform: translateY(-160vh); } 62% { transform: none; } 76% { transform: translateY(-3vh); } 88% { transform: none; } 94% { transform: translateY(-.8vh); } 100% { transform: none; } }
+@keyframes wegvalvak { to { transform: translateY(140vh); } }
+
+/* wand der schande: grote foto, alleen de teamnaam en het antwoord */
+.wrong .shame { flex-wrap: nowrap; gap: 1.6vw; align-items: flex-start; }
+.wrong .scard { flex-direction: column; gap: 0; align-items: stretch; text-align: center; padding: 0; min-width: 0; width: min(calc((72vw - (var(--n, 3) - 1) * 1.6vw) / var(--n, 3)), 40vh); }
+.wrong .scard .face, .wrong .scard .face.fx { width: 100%; height: auto; aspect-ratio: 1 / 1; border: 0; outline: 0; border-radius: 0; overflow: hidden; display: block; }
+.wrong .scard .face img { width: 100%; height: 100%; object-fit: cover; }
+.wrong .scard > div { padding: 1.2vh 1vw 1.6vh; }
+.wrong .scard b { font-family: var(--display); text-transform: uppercase; letter-spacing: .04em; font-size: calc(9vh / var(--n, 3) + 1.4vh); line-height: 1.05; overflow-wrap: anywhere; }
+.wrong .scard q { font-size: calc(10vh / var(--n, 3) + 1.6vh); margin-top: .6vh; }
+body[data-phase=answer] #stage { padding-left: 20vw; }

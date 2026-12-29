@@ -74,12 +74,12 @@ const stopRest = () => Math.max(0, 5000 - (Date.now() - (pub.state?.n || 0)));
 const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr} <small>van ${q.inRound}</small></div>`;
 
 // wand der schande: de verdrietige foto krijgt elke keer een ander absurd effect
-const FX = ['rek', 'plet', 'alien', 'spiegel', 'kop', 'gefrituurd', 'bol'], FX_EMOJI = ['🤡', '💩', '🥴', '🙈', '🤦', '🫠'];
+const FX = ['rek', 'plet', 'alien', 'spiegel', 'kop', 'gefrituurd', 'bol'];
 function absurd(tid, seed) {
   const src = photoOf(tid, seed, 'sip'); if (!src) return face(tid, seed, 'sip');
-  const fx = FX[hash(seed + tid + 'fx') % FX.length], em = FX_EMOJI[hash(tid + seed + 'em') % FX_EMOJI.length];
+  const fx = FX[hash(seed + tid + 'fx') % FX.length];
   const inner = fx === 'spiegel' ? `<i style="background-image:url(${src})"></i><i style="background-image:url(${src})"></i>` : `<img src="${src}" alt="">`;
-  return `<span class="face fx fx-${fx}">${inner}<em>${em}</em></span>`;
+  return `<span class="face fx fx-${fx}">${inner}</span>`;
 }
 
 function rankHtml(final) {
@@ -104,24 +104,27 @@ function view() {
       <div class="teams" style="--n:${Math.max(4, teams.length)}">${kaarten}</div>
       ${pub.countdown?.end && !pub.meta?.started ? `<p class="startklok">De kwis start over <b id="startklok" data-end="${pub.countdown.end}"></b></p>` : ''}</div>`;
   }
-  if (ph === 'question' || ph === 'closed') return `<div class="question ${ph}" style="--rest:${ph === 'closed' ? stopRest() : 0}ms">
+  // één vast kader voor vraagnummer, vraag en antwoord: het beeld blijft rustig, STOP valt er helemaal overheen
+  const fs = t => { const n = String(t ?? '').length; return n <= 14 ? 12 : n <= 30 ? 9 : n <= 70 ? 6.5 : n <= 130 ? 5 : 4; };
+  const regel = (t, cls = '') => `<span class="${cls}" style="font-size:${fs(t)}vh">${esc(t)}</span>`;
+  if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; return `<div class="question ${ph}" style="--rest:${rest}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
-      <h1>${!q.hide ? esc(q.text) : ph === 'closed' ? `<span class="wissel"><span class="nr">Vraag ${q.nr}</span><span class="tekst">${esc(q.text)}</span></span>` : 'Vraag ' + q.nr}</h1>${q.textB ? `<h2><span>B</span>${esc(q.textB)}</h2>` : ''}
-      <div class="worth">${fmtPts(q.points)}${q.textB ? ' + ' + fmtPts(q.pointsB) : ''} punt${q.points === 1 && !q.textB ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div>
-      ${ph === 'closed' && stopRest() > 0 ? `<div class="stopstamp" style="--rest:${stopRest()}ms">STOP!</div>` : ''}</div>`;
+      <div class="vakwrap"><h1 class="vak">${!q.hide ? regel(q.text) : ph === 'closed' ? `<span class="wissel">${regel(nr, 'nr')}${regel(q.text, 'tekst')}</span>` : regel(nr)}</h1>
+        ${rest > 0 ? `<div class="stopstamp" style="--rest:${rest}ms">STOP!</div>` : ''}</div>
+      <div class="onder"><div class="worth">${fmtPts(q.points)} punt${q.points === 1 ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div></div></div>`; }
   if (ph === 'answer' && rv) {
     const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
     return `<div class="answer">${qhead(q)}
-      <h1>${esc(rv.answer)}</h1>${rv.answerB ? `<h2><span>B</span>${esc(rv.answerB)}</h2>` : ''}
-      <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">Niemand goed</p>`}</div></div>`;
+      <div class="vakwrap"><h1 class="vak">${regel(rv.answer, 'antw')}</h1></div>
+      <div class="onder"><div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">Niemand goed</p>`}</div></div></div>`;
   }
   if (ph === 'wrong' && rv) {
     const bad = teams.filter(t => { const r = rv.results?.[t.id]; return r && (!r.okA || (q.textB && !r.okB)); });
     return `<div class="wrong"><h1>De wand der schande</h1><p class="qsmall">Het was dus: <b>${esc(rv.answer)}${rv.answerB ? ' / ' + esc(rv.answerB) : ''}</b></p>
-      <div class="shame">${bad.length ? bad.map((t, i) => { const r = rv.results[t.id]; const said = [!r.okA ? r.a : null, q.textB && !r.okB ? r.b : null].filter(x => x !== null); const empty = said.every(s => !s);
+      <div class="shame" style="--n:${Math.max(3, bad.length)}">${bad.length ? bad.map((t, i) => { const r = rv.results[t.id]; const said = [!r.okA ? r.a : null, q.textB && !r.okB ? r.b : null].filter(x => x !== null); const empty = said.every(s => !s);
         return `<div class="scard" style="animation-delay:${i * 0.9}s;--tilt:${(hash(t.id + q.id) % 7) - 3}deg">${absurd(t.id, q.id + 'w')}
-          <div><b>${esc(t.captain ? t.captain + " van " + teamName(t) : teamName(t))}</b><q>${empty ? "niets ingevuld" : esc(said.filter(Boolean).join(" / "))}</q></div></div>`; }).join('')
-        : '<p class="nobody">Niemand fout?! Verdacht. De jury controleert de telefoons.</p>'}</div></div>`;
+          <div><b>${esc(teamName(t))}</b><q>${empty ? "niets ingevuld" : esc(said.filter(Boolean).join(" / "))}</q></div></div>`; }).join('')
+        : '<p class="nobody">Niemand fout</p>'}</div></div>`;
   }
   if (ph === 'drum') return `<div class="drum"><div class="drums">🥁</div><h1>Tromgeroffel…</h1></div>`;
   if (ph === 'standings') return rankHtml(false);
