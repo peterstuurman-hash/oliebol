@@ -38,11 +38,11 @@ function rankSound(final) {
 }
 
 /* ---------- muziek ---------- */
-const local = new Map();
-let clip = null;
+const local = new Map(), opHash = new Map();
+let clip = null, lastPre = '';
 $('#folder').addEventListener('change', e => {
   let fotos = 0;
-  for (const f of e.target.files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) local.set(f.name.toLowerCase(), URL.createObjectURL(f)); else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } }
+  for (const f of e.target.files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) { const u = URL.createObjectURL(f); local.set(f.name.toLowerCase(), u); opHash.set(hash(f.name.toLowerCase()), u); } else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } }
   const muziek = local.size - fotos;
   const map = (e.target.files[0]?.webkitRelativePath || '').split('/')[0];
   $('#folderinfo').textContent = local.size ? `Gekozen map: ${map || '(onbekend)'} · ${muziek} muziekbestanden${fotos ? ` · ${fotos} foto's` : ''}` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
@@ -57,6 +57,7 @@ async function video(m) {
   const mine = yt = new YT.Player('ytbox', { videoId: m.id, width: '100%', height: '100%',
     playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start },
     events: { onReady: e => { if (m.mute) e.target.mute(); else e.target.unMute(); e.target.seekTo(start, true); e.target.playVideo(); },
+      onError: e => { if (yt !== mine) return; const c = e.data; stopVideo(); melding(c === 101 || c === 150 ? 'Deze YouTube-video mag niet buiten YouTube worden afgespeeld. Kies een andere link of gebruik een mp3.' : c === 100 ? 'Deze YouTube-video bestaat niet meer of is privé.' : c === 2 ? 'De YouTube-link klopt niet.' : 'YouTube kan deze video niet afspelen (code ' + c + ').'); },
       onStateChange: e => { if (e.data === 0 && yt === mine) { if (m.loop) { mine.seekTo(start, true); mine.playVideo(); } else stopVideo(); } } } });
   ytTick = setInterval(() => { if (yt !== mine || !end || !mine.getCurrentTime) return; if (mine.getCurrentTime() >= end) { if (m.loop) mine.seekTo(start, true); else stopVideo(); } }, 200);
 }
@@ -66,8 +67,10 @@ function music(m) {
   if (!m || m.cmd !== 'play') { melding(''); player.pause(); clip = null; return; }
   clip = m;
   melding('');
-  player.src = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
-  player.addEventListener('loadedmetadata', () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk nog eens op Speel.")); }, { once: true });
+  const url = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
+  const go = () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk nog eens op Speel.")); };
+  // staat het bestand al klaar (vooraf geladen of net gespeeld), dan start het meteen
+  if (player.src === url && player.readyState >= 1) go(); else { player.src = url; player.addEventListener('loadedmetadata', go, { once: true }); }
 }
 const melding = t => { $('#melding').textContent = t; $('#melding').hidden = !t; };
 player.addEventListener('error', () => { if (clip) melding(local.size ? `${clip.file} staat niet in de gekozen map (${local.size} bestanden).` : `Geen map met mp3's gekozen. Ververs dit scherm en kies de map; gezocht: ${clip.file}`); });
@@ -181,6 +184,9 @@ function render() {
     lastPhase = ph;
   }
   if (pub.music && pub.music.n !== lastMusic) { lastMusic = pub.music.n; music(pub.music); }
+  // zet de mp3 van deze vraag alvast klaar, zodat Speel zonder wachten start
+  const pre = pub.q?.pre || [], wil = ph === 'question' ? pre[0] : ph === 'closed' || ph === 'answer' ? pre[1] ?? pre[0] : null;
+  if (wil && player.paused && lastPre !== pub.q.id + ':' + wil) { lastPre = pub.q.id + ':' + wil; const u = opHash.get(wil); if (u && player.src !== u) { clip = null; player.src = u; player.load(); } }
 }
 
 store.on(`pub/${gid}`, v => { pub = v || {}; render(); });

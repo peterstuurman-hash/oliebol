@@ -582,3 +582,7 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
 .vak .regels { display: flex; flex-direction: column; align-items: center; gap: .12em; line-height: 1.08; }
 .vak .regels > span { display: block; white-space: nowrap; }
 .vak .regels > span:last-child:not(:first-child) { margin-top: .35em; }
+
+/* videovenster groter */
+#video { width: min(92vw, 150vh); top: 51%; }
+#video.geluid { width: 320px; top: 0; }

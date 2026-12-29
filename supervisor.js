@@ -1,4 +1,4 @@
-import { params, $, esc, rid, setHtml, createStore, suggest, num, firstAnswer, sortTeams, teamName, ranking, fmtPts, OLIEBOL, MOODS } from './common.js';
+import { params, $, esc, rid, hash, setHtml, createStore, suggest, num, firstAnswer, sortTeams, teamName, ranking, fmtPts, OLIEBOL, MOODS } from './common.js';
 
 let gid = params.get('g'), key = params.get('k');
 if (!gid || !key) {
@@ -430,7 +430,7 @@ app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50)
 const setPhase = (phase, extra = {}) => store.update(P, { state: { phase, n: Date.now() }, ...extra });
 const stopMusic = () => ({ cmd: 'stop', n: Date.now() });
 // wat het scherm en de teams van een vraag te zien krijgen
-const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!(q.music || q.video), photo: q.photo || null, photoFile: q.photoFile || null, hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
+const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!(q.music || q.video), photo: q.photo || null, photoFile: q.photoFile || null, pre: [!q.video && q.music, q.aMusic].filter(Boolean).map(x => hash(String(x).toLowerCase())), hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
 function revealOf(q) {
   const results = {};
   for (const t of teams()) { const a = answerOf(q.id, t.id); results[t.id] = { a: a.a || '', b: a.b || '', okA: !!verdict(q, t.id, 'a'), okB: !!(q.textB && verdict(q, t.id, 'b')), pts: pointsFor(q, t.id) }; }
