@@ -80,10 +80,12 @@ function rowsToQuestions(rows) {
   for (const raw of rows) {
     const r = {}; for (const [k, v] of Object.entries(raw)) r[String(k).toLowerCase().trim().replace(/[\s-]+/g, '_')] = v;
     const text = String(r.vraag ?? '').trim(); if (!text) continue;
-    const round = parseInt(r.ronde) || 1; count[round] = (count[round] || 0) + 1;
-    const nr = parseInt(r.nr) || count[round];
+    // kolom "nummer": 101 is ronde 1 vraag 1, 201 is ronde 2 vraag 1. De oude kolommen ronde en nr werken ook nog.
+    const code = parseInt(r.nummer) || 0;
+    const round = code >= 100 ? Math.floor(code / 100) : parseInt(r.ronde) || 1; count[round] = (count[round] || 0) + 1;
+    const nr = code >= 100 ? code % 100 || count[round] : parseInt(r.nr) || count[round];
     const music = String(r.muziek ?? '').trim();
-    let type = String(r.type ?? '').toLowerCase().trim();
+    let type = String(r.soort ?? r.type ?? '').toLowerCase().trim();
     type = type.startsWith('ben') ? 'benadering' : (music || type.startsWith('muz')) ? 'muziek' : 'open';
     const id = `r${round}q${nr}`;
     const pts = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 1 : n; };
@@ -153,9 +155,9 @@ const DEMO = [
 ];
 const toRows = aoa => aoa.map(r => Object.fromEntries(HEAD.map((h, i) => [h, r[i]])));
 // alle velden van een vraag als Excel-rij; een foto bij de vraag past niet in Excel en blijft in de app
-const HEAD_UIT = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'notitie', 'tonen', 'muziek', 'link', 'start', 'eind', 'loop', 'geluid', 'beeld', 'na_muziek', 'na_link', 'na_start', 'na_eind'];
+const HEAD_UIT = ['nummer', 'soort', 'vraag', 'antwoord', 'punten', 'notitie', 'tonen', 'muziek', 'link', 'start', 'eind', 'loop', 'geluid', 'beeld', 'na_muziek', 'na_link', 'na_start', 'na_eind'];
 const jn = v => v ? 'ja' : 'nee';
-const rijVan = q => [q.round, q.nr, q.type, q.text, q.answer, q.points, q.note || '', jn(q.show), q.music || '', q.video ? `https://youtu.be/${q.video}` : q.spotify || '', q.start || '', q.end || '', q.loop ? 'ja' : '',
+const rijVan = q => [q.round * 100 + q.nr, q.type, q.text, q.answer, q.points, q.note || '', jn(q.show), q.music || '', q.video ? `https://youtu.be/${q.video}` : q.spotify || '', q.start || '', q.end || '', q.loop ? 'ja' : '',
   q.video ? jn(!q.mute) : '', q.video ? jn(!soundOnly(q)) : '', q.aMusic || '', q.aVideo ? `https://youtu.be/${q.aVideo}` : '', q.aStart ?? '', q.aEnd || ''];
 function downloadExcel(qs, naam) { const ws = XLSX.utils.aoa_to_sheet([HEAD_UIT, ...qs.map(rijVan)]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, naam); }
 // welk fragment het scherm moet spelen: 'frag' is het fragment bij de vraag, 'na' het fragment na de vraag (met het antwoord erin)
