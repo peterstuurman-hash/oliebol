@@ -133,7 +133,7 @@ function view() {
     const bad = teams.filter(t => { const r = rv.results?.[t.id]; return r && (!r.okA || (q.textB && !r.okB)); });
     return `<div class="wrong"><h1>De wand der schande</h1><p class="qsmall">Het was dus: <b>${esc(rv.answer)}${rv.answerB ? ' / ' + esc(rv.answerB) : ''}</b></p>
       <div class="shame" style="--n:${Math.max(3, bad.length)}">${bad.length ? bad.map((t, i) => { const r = rv.results[t.id]; const said = [!r.okA ? r.a : null, q.textB && !r.okB ? r.b : null].filter(x => x !== null); const empty = said.every(s => !s);
-        return `<div class="scard" style="animation-delay:${i * 0.9}s;--tilt:${(hash(t.id + q.id) % 7) - 3}deg">${absurd(t.id, q.id + 'w')}
+        return `<div class="scard" style="animation-delay:${i * 0.9}s;--tilt:${(hash(t.id + q.id) % 7) - 3}deg">${face(t.id, q.id + 'w', 'sip')}
           <div><b>${esc(teamName(t))}</b><q>${empty ? "niets ingevuld" : esc(said.filter(Boolean).join(" / "))}</q></div></div>`; }).join('')
         : '<p class="nobody">Niemand fout</p>'}</div></div>`;
   }

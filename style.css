@@ -538,3 +538,4 @@ p.hint.center + .toon { display: flex; justify-content: center; }
 .wrong .scard b { font-family: var(--display); text-transform: uppercase; letter-spacing: .04em; font-size: calc(9vh / var(--n, 3) + 1.4vh); line-height: 1.05; overflow-wrap: anywhere; }
 .wrong .scard q { font-size: calc(10vh / var(--n, 3) + 1.6vh); margin-top: .6vh; }
 body[data-phase=answer] #stage { padding-left: 20vw; }
+.wrong .scard .face { filter: none; object-fit: cover; }
