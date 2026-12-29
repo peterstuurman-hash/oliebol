@@ -595,3 +595,10 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
 .fotogroot { position: fixed; z-index: 5; left: 50%; top: 51%; transform: translate(-50%, -50%); width: min(92vw, 150vh); aspect-ratio: 16 / 9; background: #0b0606; border: 1.2vh solid var(--gold); box-shadow: 0 2vh 5vh #000c; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .fotogroot img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fotogroot[hidden] { display: none; }
+
+/* proefstijl zwart-wit (scherm.html?...&stijl=zw): alles zwart en wit, alleen de fles in kleur */
+body.screen.zw { --gold: #f2f2f2; --sugar: #ffffff; --wall: #000; --wall2: #000; --night: #000; background: #000; }
+body.screen.zw::after { background: #000; box-shadow: 0 -.2vh 0 #333; }
+body.zw #stage, body.zw #strip { filter: grayscale(1) contrast(1.08); }
+body.zw #video, body.zw .fotogroot { border-color: #fff; background: #000; }
+body.zw #stamp #klok.spannend { color: #fff; }
