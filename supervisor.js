@@ -101,6 +101,7 @@ function rowsToQuestions(rows) {
     if (naLink) q.aVideo = naLink;
     if (secs(r.na_start) != null) q.aStart = secs(r.na_start);
     if (secs(r.na_eind) != null) q.aEnd = secs(r.na_eind);
+    if (String(r.foto ?? '').trim()) q.photoFile = String(r.foto).trim();
   }
   return splitFollowUps(out);
 }
@@ -155,10 +156,10 @@ const DEMO = [
 ];
 const toRows = aoa => aoa.map(r => Object.fromEntries(HEAD.map((h, i) => [h, r[i]])));
 // alle velden van een vraag als Excel-rij; een foto bij de vraag past niet in Excel en blijft in de app
-const HEAD_UIT = ['nummer', 'soort', 'vraag', 'antwoord', 'punten', 'notitie', 'tonen', 'muziek', 'link', 'start', 'eind', 'loop', 'geluid', 'beeld', 'na_muziek', 'na_link', 'na_start', 'na_eind'];
+const HEAD_UIT = ['nummer', 'soort', 'vraag', 'antwoord', 'punten', 'notitie', 'tonen', 'muziek', 'link', 'start', 'eind', 'loop', 'geluid', 'beeld', 'na_muziek', 'na_link', 'na_start', 'na_eind', 'foto'];
 const jn = v => v ? 'ja' : 'nee';
 const rijVan = q => [q.round * 100 + q.nr, q.type, q.text, q.answer, q.points, q.note || '', jn(q.show), q.music || '', q.video ? `https://youtu.be/${q.video}` : q.spotify || '', q.start || '', q.end || '', q.loop ? 'ja' : '',
-  q.video ? jn(!q.mute) : '', q.video ? jn(!soundOnly(q)) : '', q.aMusic || '', q.aVideo ? `https://youtu.be/${q.aVideo}` : '', q.aStart ?? '', q.aEnd || ''];
+  q.video ? jn(!q.mute) : '', q.video ? jn(!soundOnly(q)) : '', q.aMusic || '', q.aVideo ? `https://youtu.be/${q.aVideo}` : '', q.aStart ?? '', q.aEnd || '', q.photoFile || ''];
 function downloadExcel(qs, naam) { const ws = XLSX.utils.aoa_to_sheet([HEAD_UIT, ...qs.map(rijVan)]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, naam); }
 // welk fragment het scherm moet spelen: 'frag' is het fragment bij de vraag, 'na' het fragment na de vraag (met het antwoord erin)
 function musicCmd(q, mode) {
@@ -232,7 +233,7 @@ function setupHtml() {
 
 /* ---------- vragenbeheer ---------- */
 const vast = q => !!st.sec.done?.[q.id] || (st.pub.meta?.started && st.pub.q?.id === q.id && !['lobby', 'round', 'standings', 'final'].includes(st.pub.state?.phase));
-const mediaIcons = q => `${q.video ? '▶' : q.music ? '♪' : ''}${q.photo ? ' ▣' : ''}${q.aMusic || q.aVideo ? ' ↪' : ''}`;
+const mediaIcons = q => `${q.video ? '▶' : q.music ? '♪' : ''}${q.photo || q.photoFile ? ' ▣' : ''}${q.aMusic || q.aVideo ? ' ↪' : ''}`;
 function vragenHtml() {
   const qs = questions();
   if (st.edit && st.sec.questions?.[st.edit]) return editHtml(st.sec.questions[st.edit]);
@@ -273,6 +274,8 @@ function editHtml(q) {
       <div class="row">${K('Start (sec)', 'aStart', q.aStart ?? '', q.aMusic || q.aVideo ? '0' : 'zelfde start')}${K('Eind (sec)', 'aEnd', q.aEnd || '', 'tot einde')}</div>
       <div class="row speel"><button data-act="test" data-q="${id}" data-na="1" ${heeftNa(q) ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
     <section class="card bewerk"><h2>Foto bij de vraag</h2>
+      ${F('Fotobestand (naam in de map op de schermlaptop)', 'photoFile', q.photoFile, 'bijvoorbeeld 101.jpg')}
+      <p class="hint">Of kies hieronder een foto vanaf dit toestel. Die gaat voor op het bestand, maar zit niet in de Excel.</p>
       ${q.photo ? `<img class="qfotoklein" src="${q.photo}" alt=""><div class="row"><label class="btn">Andere foto<input type="file" accept="image/*" data-e="photo" data-id="${id}" hidden></label><button class="ghost danger" data-act="delqphoto" data-q="${id}">Foto weghalen</button></div>`
         : `<label class="btn">Foto kiezen<input type="file" accept="image/*" data-e="photo" data-id="${id}" hidden></label>`}</section>
     <section class="card bewerk"><h2>Plaats</h2>
@@ -427,7 +430,7 @@ app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50)
 const setPhase = (phase, extra = {}) => store.update(P, { state: { phase, n: Date.now() }, ...extra });
 const stopMusic = () => ({ cmd: 'stop', n: Date.now() });
 // wat het scherm en de teams van een vraag te zien krijgen
-const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!(q.music || q.video), photo: q.photo || null, hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
+const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!(q.music || q.video), photo: q.photo || null, photoFile: q.photoFile || null, hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
 function revealOf(q) {
   const results = {};
   for (const t of teams()) { const a = answerOf(q.id, t.id); results[t.id] = { a: a.a || '', b: a.b || '', okA: !!verdict(q, t.id, 'a'), okB: !!(q.textB && verdict(q, t.id, 'b')), pts: pointsFor(q, t.id) }; }
@@ -585,7 +588,7 @@ app.addEventListener('change', async e => {
     else up = { [f]: t.value.trim() };
     const all = Object.fromEntries(Object.entries(up).map(([k, v]) => [`${S}/questions/${id}/${k}`, v]));
     // staat deze vraag nu op het scherm, dan gaat de wijziging daar meteen mee
-    if (st.pub.q?.id === id) { const nu = screenQ({ ...q, ...up }); for (const k of ['text', 'points', 'hide', 'type', 'music', 'photo']) all[`${P}/q/${k}`] = nu[k] ?? null; }
+    if (st.pub.q?.id === id) { const nu = screenQ({ ...q, ...up }); for (const k of ['text', 'points', 'hide', 'type', 'music', 'photo', 'photoFile']) all[`${P}/q/${k}`] = nu[k] ?? null; }
     return store.update('', all);
   }
   if (t.dataset.field) return store.set(`${P}/teams/${t.dataset.tid}/${t.dataset.field}`, t.value.trim());

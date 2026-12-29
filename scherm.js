@@ -41,9 +41,11 @@ function rankSound(final) {
 const local = new Map();
 let clip = null;
 $('#folder').addEventListener('change', e => {
-  for (const f of e.target.files) if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) local.set(f.name.toLowerCase(), URL.createObjectURL(f));
+  let fotos = 0;
+  for (const f of e.target.files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) local.set(f.name.toLowerCase(), URL.createObjectURL(f)); else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } }
+  const muziek = local.size - fotos;
   const map = (e.target.files[0]?.webkitRelativePath || '').split('/')[0];
-  $('#folderinfo').textContent = local.size ? `Gekozen map: ${map || '(onbekend)'} · ${local.size} muziekbestanden` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
+  $('#folderinfo').textContent = local.size ? `Gekozen map: ${map || '(onbekend)'} · ${muziek} muziekbestanden${fotos ? ` · ${fotos} foto's` : ''}` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
 });
 // YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
 let yt = null, ytTick = null, ytApi = null;
@@ -118,9 +120,9 @@ function view() {
   // één vast kader voor vraagnummer, vraag en antwoord: het beeld blijft rustig, STOP valt er helemaal overheen
   const fs = t => { const n = String(t ?? '').length; return n <= 14 ? 12 : n <= 30 ? 9 : n <= 70 ? 6.5 : n <= 130 ? 5 : 4; };
   const regel = (t, cls = '') => `<span class="${cls}" style="font-size:${fs(t)}vh">${esc(t)}</span>`;
-  if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; return `<div class="question ${ph}" style="--rest:${rest}ms">
+  if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; const foto = q.photo || (q.photoFile && local.get(String(q.photoFile).toLowerCase())) || ''; return `<div class="question ${ph}" style="--rest:${rest}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
-      <div class="vakwrap"><h1 class="vak ${q.photo ? 'metfoto' : ''}">${q.photo ? `<img class="qfoto" src="${q.photo}" alt="">` : ''}${!q.hide ? regel(q.text) : regel(nr)}</h1>
+      <div class="vakwrap"><h1 class="vak ${foto ? 'metfoto' : ''}">${foto ? `<img class="qfoto" src="${foto}" alt="">` : ''}${!q.hide ? regel(q.text) : regel(nr)}</h1>
         ${rest > 0 ? `<div class="stopstamp" style="--rest:${rest}ms">STOP!</div>` : ''}</div>
       <div class="onder"><div class="worth">${fmtPts(q.points)} punt${q.points === 1 ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div></div></div>`; }
   if (ph === 'answer' && rv) {
