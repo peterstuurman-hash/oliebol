@@ -32,7 +32,8 @@ const local = new Map();
 let clip = null;
 $('#folder').addEventListener('change', e => {
   for (const f of e.target.files) if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) local.set(f.name.toLowerCase(), URL.createObjectURL(f));
-  $('#folderinfo').textContent = `${local.size} muziekbestanden gevonden.`;
+  const map = (e.target.files[0]?.webkitRelativePath || '').split('/')[0];
+  $('#folderinfo').textContent = local.size ? `Gekozen map: ${map || '(onbekend)'} · ${local.size} muziekbestanden` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
 });
 // YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
 let yt = null, ytTick = null, ytApi = null;
@@ -54,10 +55,10 @@ function music(m) {
   clip = m;
   melding('');
   player.src = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
-  player.addEventListener('loadedmetadata', () => { player.currentTime = m.start || 0; player.play().catch(() => {}); }, { once: true });
+  player.addEventListener('loadedmetadata', () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk nog eens op Speel.")); }, { once: true });
 }
 const melding = t => { $('#melding').textContent = t; $('#melding').hidden = !t; };
-player.addEventListener('error', () => { if (clip) melding('Muziek niet gevonden. Ververs dit scherm en kies de map met mp3\'s.'); });
+player.addEventListener('error', () => { if (clip) melding(local.size ? `${clip.file} staat niet in de gekozen map (${local.size} bestanden).` : `Geen map met mp3's gekozen. Ververs dit scherm en kies de map; gezocht: ${clip.file}`); });
 if (!gid) { $('#startbtn').disabled = true; $('#folderinfo').textContent = 'Dit scherm hoort nog bij geen spel. Open het via de supervisor: ☰, Links en toestellen, Groot scherm.'; }
 const restart = () => { if (!clip) return; if (clip.loop) { player.currentTime = clip.start || 0; player.play().catch(() => {}); } else { player.pause(); clip = null; } };
 player.addEventListener('timeupdate', () => { if (clip?.end && player.currentTime >= clip.end) restart(); });
