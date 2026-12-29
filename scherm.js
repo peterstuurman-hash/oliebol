@@ -26,6 +26,16 @@ function startDrum() {
 }
 function stopDrum() { clearInterval(drumTimer); drumTimer = null; }
 const crash = () => { const t = ctx().currentTime; noise(t, 1.8, 0.6, 'highpass', 3500); noise(t, 0.3, 0.9, 'lowpass', 120); };
+// tussenstand: bij elke naam die in beeld valt een klap met een oplopende toon, de nummer 1 krijgt een bekkenslag
+function toon(t, freq, dur = 0.35, gain = 0.3) { const c = ctx(), o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(freq, t); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur); }
+let rankTimers = [];
+function rankSound(final) {
+  rankTimers.forEach(clearTimeout); rankTimers = [];
+  const n = ranking(pub.teams, pub.scores).length, stap = final ? 2 : 1.1, ladder = [262, 294, 330, 392, 440, 523];
+  for (let k = 0; k < n; k++) rankTimers.push(setTimeout(() => { const t = ctx().currentTime, top = k === n - 1;
+    noise(t, 0.18, 0.8, 'lowpass', 140); toon(t, ladder[Math.min(ladder.length - 1, ladder.length - n + k)] || 262, top ? 0.9 : 0.35);
+    if (top) { crash(); toon(t + 0.12, 659, 0.9, 0.22); toon(t + 0.24, 784, 1.1, 0.22); } }, k * stap * 1000 + 150));
+}
 
 /* ---------- muziek ---------- */
 const local = new Map();
@@ -157,7 +167,8 @@ function render() {
   trackAlive();
   setHtml(stage, view()); setHtml(strip, stripHtml());
   if (ph !== lastPhase) {
-    if (ph === 'drum') startDrum(); else if (lastPhase === 'drum') { stopDrum(); crash(); }
+    if (ph === 'drum') startDrum(); else if (lastPhase === 'drum') stopDrum();
+    if (ph === 'standings' || ph === 'final') rankSound(ph === 'final'); else { rankTimers.forEach(clearTimeout); rankTimers = []; }
     lastPhase = ph;
   }
   if (pub.music && pub.music.n !== lastMusic) { lastMusic = pub.music.n; music(pub.music); }

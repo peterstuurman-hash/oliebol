@@ -245,7 +245,7 @@ function gameHtml() {
     ? `<button class="big drum" data-act="round" data-r="${next.round}">Start ronde ${next.round}</button>`
     : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
-  const after = lastOfRound ? `<button class="big drum" data-act="drum">🥁 Tromgeroffel</button>` : nextBtn;
+  const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn;
   const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Stop</button></div>` : '';
   const speelNa = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel door</button><button data-act="fragment">↻ Herhaal fragment</button><button data-act="stopmusic">■ Stop</button></div>` : '';
   const meer = q => `<button class="ghost meerknop" data-act="meer">${st.meer ? 'Minder' : 'Meer'}</button>${st.meer ? `<div class="meer">
@@ -440,7 +440,7 @@ const acts = {
   },
   wrong() { setPhase('wrong'); },
   drum() { setPhase('drum', { music: stopMusic() }); },
-  go() { setPhase(nextQ() ? 'standings' : 'final'); },
+  go() { setPhase(nextQ() ? 'standings' : 'final', { music: stopMusic() }); },
 };
 
 document.addEventListener('click', e => {
