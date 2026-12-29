@@ -249,11 +249,11 @@ function gameHtml() {
       <p class="qtext">${esc(cur.text)}</p>${antw(cur)}${cur.note ? `<p class="qnote">${esc(cur.note)}</p>` : ''}${speel(cur)}${meer(cur)}</section>
     <section class="card binnen">${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live ${a.sent ? 'sent' : ''}"><span>${esc(teamName(t))}</span><i>${esc(a.a || '')}</i><b>${a.sent ? '✓' : ''}</b></div>`; }).join('')}</section>
     <button class="big stop" data-act="stop">STOP</button>`;
-  if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${judgeHtml(cur)}
+  if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${speel(cur)}${judgeHtml(cur)}
       <button class="wide" data-act="auto">Neem voorstellen over</button></section>
       <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>Toon antwoord</button>`; }
-  if (phase === 'answer') return `<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}`;
-  if (phase === 'wrong') return after;
+  if (phase === 'answer') return `${cur.music || cur.video ? `<section class="card">${antw(cur)}${speel(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}`;
+  if (phase === 'wrong') return (cur.music || cur.video ? `<section class="card">${speel(cur)}</section>` : '') + after;
   if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
   return `<section class="card center"><h2>Afgelopen</h2></section>`;
 }
@@ -330,7 +330,8 @@ const acts = {
     store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, hide: !q.show, inRound },
       reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
-  play() { const q = st.sec.questions[st.pub.q.id]; if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!soundOnly(q), n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
+  play() { const q0 = st.sec.questions[st.pub.q.id]; const q = st.pub.state?.phase === 'question' ? q0 : { ...q0, end: 0, loop: false }; // na STOP: nummer speelt door tot de volgende vraag
+    if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!soundOnly(q), n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
   async newlink(d) {
@@ -370,7 +371,7 @@ const acts = {
     for (const t of teams()) { const a = answerOf(q.id, t.id); results[t.id] = { a: a.a || '', b: a.b || '', okA: !!verdict(q, t.id, 'a'), okB: !!(q.textB && verdict(q, t.id, 'b')), pts: pointsFor(q, t.id) }; }
     const done = [...Object.keys(st.sec.done || {}), q.id];
     await store.set(`${S}/done/${q.id}`, true);
-    await store.update(P, { reveal: { qid: q.id, answer: firstAnswer(q.answer), answerB: q.textB ? firstAnswer(q.answerB) : '', results }, scores: calcScores(done, q.round), music: stopMusic(), state: { phase: 'answer', n: Date.now() } });
+    await store.update(P, { reveal: { qid: q.id, answer: firstAnswer(q.answer), answerB: q.textB ? firstAnswer(q.answerB) : '', results }, scores: calcScores(done, q.round), state: { phase: 'answer', n: Date.now() } });
   },
   wrong() { setPhase('wrong'); },
   drum() { setPhase('drum', { music: stopMusic() }); },
