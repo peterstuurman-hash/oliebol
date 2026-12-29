@@ -82,7 +82,7 @@ const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; cons
 const face = (tid, seed, mood) => { const src = photoOf(tid, seed, mood); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
 // vijf seconden na STOP valt de vraagtekst over het STOP-bord heen
 const stopRest = () => Math.max(0, 5000 - (Date.now() - (pub.state?.n || 0)));
-const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr} <small>van ${q.inRound}</small></div>`;
+const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr}</div>`;
 
 // wand der schande: de verdrietige foto krijgt elke keer een ander absurd effect
 const FX = ['rek', 'plet', 'alien', 'spiegel', 'kop', 'gefrituurd', 'bol'];
@@ -120,7 +120,7 @@ function view() {
   const regel = (t, cls = '') => `<span class="${cls}" style="font-size:${fs(t)}vh">${esc(t)}</span>`;
   if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; return `<div class="question ${ph}" style="--rest:${rest}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
-      <div class="vakwrap"><h1 class="vak ${q.photo ? 'metfoto' : ''}">${q.photo ? `<img class="qfoto" src="${q.photo}" alt="">` : ''}${!q.hide ? regel(q.text) : ph === 'closed' ? `<span class="wissel">${regel(nr, 'nr')}${regel(q.text, 'tekst')}</span>` : regel(nr)}</h1>
+      <div class="vakwrap"><h1 class="vak ${q.photo ? 'metfoto' : ''}">${q.photo ? `<img class="qfoto" src="${q.photo}" alt="">` : ''}${!q.hide ? regel(q.text) : regel(nr)}</h1>
         ${rest > 0 ? `<div class="stopstamp" style="--rest:${rest}ms">STOP!</div>` : ''}</div>
       <div class="onder"><div class="worth">${fmtPts(q.points)} punt${q.points === 1 ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div></div></div>`; }
   if (ph === 'answer' && rv) {

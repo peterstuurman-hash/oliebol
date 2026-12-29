@@ -572,3 +572,8 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
   animation: spuit 7s linear infinite; animation-delay: calc(var(--k) * .09s); }
 @keyframes spuit { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 2% { opacity: 1; } 9% { transform: translate(calc(var(--ver) * .5), var(--top)) scale(1); opacity: 1; } 16% { opacity: .9; transform: translate(calc(var(--ver) * .85), calc(var(--top) * .35)); } 22% { opacity: 0; transform: translate(var(--ver), var(--val)) scale(.6); } 100% { opacity: 0; transform: translate(0, 0); } }
 @keyframes flesschud { 0%, 30%, 100% { transform: rotate(55deg); } 3% { transform: rotate(49deg); } 6% { transform: rotate(59deg); } 9% { transform: rotate(51deg); } 12% { transform: rotate(57deg); } 16% { transform: rotate(55deg); } }
+
+/* kader lager, zodat het onder het logo en de klok blijft */
+#stage > .question, #stage > .answer { padding-top: 13vh; }
+.vakwrap { height: 40vh; }
+.onder { height: 20vh; margin-top: 2.5vh; }
