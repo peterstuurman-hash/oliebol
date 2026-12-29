@@ -33,7 +33,12 @@ const screenLink = `${base}scherm.html?g=${gid}`;
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2200); };
 const teams = () => sortTeams(st.pub.teams);
 const questions = () => Object.values(st.sec.questions || {}).sort((a, b) => a.round - b.round || a.nr - b.nr);
-const nextQ = () => questions().find(q => !st.sec.done?.[q.id]);
+// eerst de rest van de gekozen ronde, daarna de eerste vraag die nog niet geweest is
+const nextQ = () => { const open = questions().filter(q => !st.sec.done?.[q.id]); return open.find(q => q.round === st.pub.ronde) || open[0]; };
+// vragen waar je naar terug kunt bladeren, in de volgorde waarin ze gespeeld zijn: alles wat geweest is, plus de vraag die nu loopt
+const seenQs = () => questions().filter(q => st.sec.done?.[q.id] || (q.id === st.pub.q?.id && !['lobby', 'round'].includes(st.pub.state?.phase)))
+  .sort((a, b) => playedAt(a) - playedAt(b));
+const playedAt = q => { const d = st.sec.done?.[q.id]; return d ? +d : Infinity; };
 const answerOf = (qid, tid) => st.pub.answers?.[qid]?.[tid] || {};
 
 /* ---------- nakijken ---------- */
@@ -227,13 +232,17 @@ function gameHtml() {
       ${todo.length ? `<p class="devstate warn">Foto's nog niet klaar: ${todo.map(t => esc(teamName(t))).join(', ')}</p><button class="wide" data-tab="teams">Foto's keuren</button>` : ''}
       <div class="klokrij">${pub.countdown?.end ? `<button data-act="cdstop">Stop aftelklok</button>` : `<input id="cdmin" type="number" min="1" step="1" value="10"><span>min</span><button data-act="cdstart">Start aftelklok</button>`}</div>
       </section>
-      <button class="big go" data-act="start" ${todo.length ? 'disabled' : ''}>Start het spel</button>`;
+      <button class="big go" data-act="${todo.length ? 'forcestart' : 'start'}">Start spel</button>`;
   }
+  if (st.view && seenQs().some(q => q.id === st.view)) return viewHtml(sec.questions[st.view]);
   const cur = pub.q && sec.questions?.[pub.q.id], next = nextQ();
+  if (sec.hold && cur) return `<section class="card"><p class="hint">Deze eerdere vraag staat nu op het scherm.</p><p class="qtext">${esc(cur.text)}</p><p class="qans">${esc(cur.answer.replaceAll('|', ' / '))}</p>
+      ${cur.music || cur.video ? '<div class="row speel"><button data-act="fragment">▶ Speel fragment</button><button data-act="stopmusic">■ Stop</button></div>' : ''}</section>
+      <button class="big go" data-act="resume">Verder met het spel</button>`;
   const roundShown = phase === 'round' && pub.state.round === next?.round;
   const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
   const nextBtn = !next ? '' : firstOfRound && !roundShown
-    ? `<button class="big drum" data-act="round">Toon ronde ${next.round}</button>`
+    ? `<button class="big drum" data-act="round" data-r="${next.round}">Start ronde ${next.round}</button>`
     : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big drum" data-act="drum">🥁 Tromgeroffel</button>` : nextBtn;
@@ -244,19 +253,41 @@ function gameHtml() {
       <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${q.points}"></label>
       ${musicHtml(q)}</div>` : ''}`;
   const antw = q => `<p class="qans">${esc(q.answer.replaceAll('|', ' / '))}</p>`;
+  const blader = seenQs().some(q => q.id !== cur?.id || phase === 'lobby' || phase === 'round') ? '<button class="ghost wide" data-act="view">◀ Terugbladeren</button>' : '';
 
-  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return nextBtn || `<section class="card center"><h2>Afgelopen</h2></section>`;
+  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (nextBtn || `<section class="card center"><h2>Afgelopen</h2></section>`) + rondesHtml(next, roundShown) + blader;
   if (phase === 'question') return `<section class="card qbox">
       <p class="qtext">${esc(cur.text)}</p>${antw(cur)}${cur.note ? `<p class="qnote">${esc(cur.note)}</p>` : ''}${speel(cur)}${meer(cur)}</section>
     <section class="card binnen">${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live ${a.sent ? 'sent' : ''}"><span>${esc(teamName(t))}</span><i>${esc(a.a || '')}</i><b>${a.sent ? '✓' : ''}</b></div>`; }).join('')}</section>
-    <button class="big stop" data-act="stop">STOP</button>`;
+    <button class="big stop" data-act="stop">STOP</button>${blader}`;
   if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${speelNa(cur)}${judgeHtml(cur)}
       <button class="wide" data-act="auto">Neem voorstellen over</button></section>
-      <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>Toon antwoord</button>`; }
-  if (phase === 'answer') return `${cur.music || cur.video ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}`;
-  if (phase === 'wrong') return (cur.music || cur.video ? `<section class="card">${speelNa(cur)}</section>` : '') + after;
+      <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>Toon antwoord</button>${blader}`; }
+  if (phase === 'answer') return `${cur.music || cur.video ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${blader}`;
+  if (phase === 'wrong') return (cur.music || cur.video ? `<section class="card">${speelNa(cur)}</section>` : '') + after + blader;
   if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
   return `<section class="card center"><h2>Afgelopen</h2></section>`;
+}
+
+// een knop per ronde, om zelf te kiezen welke ronde begint
+function rondesHtml(next, roundShown) {
+  const nrs = [...new Set(questions().map(q => q.round))];
+  if (nrs.length < 2) return '';
+  return `<section class="card"><h2>Rondes</h2>${nrs.map(r => {
+    const qs = questions().filter(q => q.round === r), n = qs.filter(q => st.sec.done?.[q.id]).length, nu = roundShown && r === next?.round;
+    return `<button class="wide" data-act="round" data-r="${r}" ${n === qs.length || nu ? 'disabled' : ''}>${n === qs.length ? `Ronde ${r} klaar ✓` : nu ? `Ronde ${r} staat klaar` : n ? `Verder met ronde ${r} (${n} van ${qs.length} geweest)` : `Start ronde ${r}`}</button>`;
+  }).join('')}</section>`;
+}
+// terugbladeren: alleen jij ziet dit, het scherm en de teams merken er niets van
+function viewHtml(q) {
+  const list = seenQs(), i = list.findIndex(x => x.id === q.id), done = !!st.sec.done?.[q.id], live = st.pub.state?.phase === 'question';
+  return `<section class="card qbox"><p class="hint">Terugbladeren · ronde ${q.round} vraag ${q.nr}${done ? '' : ' · loopt nu'}</p>
+      <p class="qtext">${esc(q.text)}</p><p class="qans">${esc(q.answer.replaceAll('|', ' / '))}</p>${q.note ? `<p class="qnote">${esc(q.note)}</p>` : ''}
+      ${done ? judgeHtml(q) : ''}</section>
+    <div class="row"><button data-act="goto" data-q="${list[i - 1]?.id || ''}" ${i > 0 ? '' : 'disabled'}>◀ Vorige</button><button data-act="goto" data-q="${list[i + 1]?.id || ''}" ${i < list.length - 1 ? '' : 'disabled'}>Volgende ▶</button></div>
+    ${done ? `<button class="wide" data-act="again" data-q="${q.id}" ${live ? 'disabled' : ''}>Toon weer op het scherm</button>
+    <button class="wide" data-act="replay" data-q="${q.id}" ${live ? 'disabled' : ''}>Speel deze vraag opnieuw</button>${live ? '<p class="hint">Dat kan pas na STOP van de lopende vraag.</p>' : ''}` : ''}
+    <button class="big go" data-act="viewoff">Verder met het spel</button>`;
 }
 
 // alles wat je tijdens het spel zelden nodig hebt staat in het menu
@@ -286,7 +317,7 @@ function statusText() {
   return q && ph !== 'lobby' ? `Ronde ${q.round} · vraag ${q.nr}` : 'Spel';
 }
 function menuHtml() {
-  const ph = st.pub.state?.phase, terug = st.pub.meta?.started && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
+  const ph = st.pub.state?.phase, terug = st.pub.meta?.started && !st.sec.hold && !st.view && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
   const item = (tab, label) => `<button data-tab="${tab}" class="${st.tab === tab ? 'on' : ''}">${label}</button>`;
   return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}
     ${terug ? '<button data-act="back" class="menuback">↩ Eén stap terug</button>' : ''}
@@ -309,6 +340,13 @@ app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50)
 /* ---------- acties ---------- */
 const setPhase = (phase, extra = {}) => store.update(P, { state: { phase, n: Date.now() }, ...extra });
 const stopMusic = () => ({ cmd: 'stop', n: Date.now() });
+// wat het scherm en de teams van een vraag te zien krijgen
+const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
+function revealOf(q) {
+  const results = {};
+  for (const t of teams()) { const a = answerOf(q.id, t.id); results[t.id] = { a: a.a || '', b: a.b || '', okA: !!verdict(q, t.id, 'a'), okB: !!(q.textB && verdict(q, t.id, 'b')), pts: pointsFor(q, t.id) }; }
+  return { qid: q.id, answer: firstAnswer(q.answer), answerB: q.textB ? firstAnswer(q.answerB) : '', results };
+}
 
 const acts = {
   meer() { st.meer = !st.meer; render(); },
@@ -324,12 +362,35 @@ const acts = {
   demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
   async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
   start() { store.update(P, { countdown: null, meta: { started: true }, state: { phase: 'lobby', n: Date.now() } }); },
-  round() { const q = nextQ(); if (q) store.update(P, { state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() }, music: stopMusic() }); },
-  show() {
-    const q = nextQ(); if (!q) return;
-    const inRound = questions().filter(x => x.round === q.round).length;
-    store.update(P, { q: { id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, hide: !q.show, inRound },
+  round(d) { const r = +d?.r || nextQ()?.round, q = questions().find(x => x.round === r && !st.sec.done?.[x.id]); if (q) store.update(P, { ronde: q.round, state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() }, music: stopMusic() }); },
+  show(d, q = nextQ()) {
+    if (!q) return;
+    store.update(P, { q: screenQ(q),
       reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
+  },
+  view() { const l = seenQs(), i = l.findIndex(q => q.id === st.pub.q?.id), nu = ['lobby', 'round'].includes(st.pub.state?.phase); st.view = (nu || i < 0 ? l[nu && i >= 0 ? i : l.length - 1] : l[i - 1] || l[i])?.id; render(); scrollTo(0, 0); },
+  goto(d) { st.view = d.q; render(); },
+  viewoff() { st.view = null; render(); },
+  // eerdere vraag met antwoord terug op het scherm; "Verder met het spel" zet alles terug zoals het was
+  async again(d) {
+    const q = st.sec.questions[d.q]; if (!q || st.pub.state?.phase === 'question') return;
+    if (!st.sec.hold) await store.set(`${S}/hold`, { q: st.pub.q || null, reveal: st.pub.reveal || null, state: st.pub.state || { phase: 'lobby' } });
+    st.view = null;
+    await store.update(P, { q: screenQ(q), reveal: revealOf(q), music: stopMusic(), state: { phase: 'answer', n: Date.now() } });
+  },
+  async resume() {
+    const h = st.sec.hold; if (!h) return;
+    await store.update(P, { q: h.q || null, reveal: h.reveal || null, music: stopMusic(), state: { ...h.state, n: Date.now() } });
+    await store.set(`${S}/hold`, null);
+  },
+  async replay(d) {
+    const q = st.sec.questions[d.q]; if (!q || st.pub.state?.phase === 'question') return;
+    if (!confirm('Deze vraag opnieuw spelen? De teams kunnen weer typen en de punten van deze vraag worden teruggedraaid.')) return;
+    const done = Object.keys(st.sec.done || {}).filter(id => id !== q.id);
+    st.view = null;
+    await store.update(S, { [`done/${q.id}`]: null, [`judg/${q.id}`]: null, hold: null });
+    await store.update(P, { ronde: q.round, scores: calcScores(done, q.round), ...Object.fromEntries(Object.keys(st.pub.answers?.[q.id] || {}).map(t => [`answers/${q.id}/${t}/sent`, null])) });
+    acts.show(null, q);
   },
   play(d, frag) { const q0 = st.sec.questions[st.pub.q.id]; const door = st.pub.state?.phase !== 'question' && !frag; const q = door ? { ...q0, end: 0, loop: false } : q0; // na STOP: nummer speelt door tot de volgende vraag
     if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: door || !!soundOnly(q), mute: !door && !!q.mute, n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
@@ -361,7 +422,11 @@ const acts = {
     }
     if (phase === 'wrong') return setPhase('answer');
   },
-  judge(d) { store.set(`${S}/judg/${st.pub.q.id}/${d.tid}/${d.p}`, d.v === '1'); },
+  async judge(d) {
+    const qid = st.view || st.pub.q.id;
+    await store.set(`${S}/judg/${qid}/${d.tid}/${d.p}`, d.v === '1');
+    if (st.sec.done?.[qid]) await store.set(`${P}/scores`, calcScores(Object.keys(st.sec.done), st.pub.ronde || st.sec.questions[qid].round)); // achteraf verbeterd: stand klopt meteen
+  },
   auto() {
     const q = st.sec.questions[st.pub.q.id], up = {};
     for (const t of teams()) for (const p of partsOf(q)) { if (verdict(q, t.id, p) !== undefined) continue; const s = suggestion(q, t.id, p); if (s !== 'bijna') up[`${t.id}/${p}`] = s === 'goed'; }
@@ -369,11 +434,9 @@ const acts = {
   },
   async reveal() {
     const q = st.sec.questions[st.pub.q.id]; if (!allJudged(q)) return;
-    const results = {};
-    for (const t of teams()) { const a = answerOf(q.id, t.id); results[t.id] = { a: a.a || '', b: a.b || '', okA: !!verdict(q, t.id, 'a'), okB: !!(q.textB && verdict(q, t.id, 'b')), pts: pointsFor(q, t.id) }; }
     const done = [...Object.keys(st.sec.done || {}), q.id];
-    await store.set(`${S}/done/${q.id}`, true);
-    await store.update(P, { reveal: { qid: q.id, answer: firstAnswer(q.answer), answerB: q.textB ? firstAnswer(q.answerB) : '', results }, scores: calcScores(done, q.round), state: { phase: 'answer', n: Date.now() } });
+    await store.set(`${S}/done/${q.id}`, Date.now());
+    await store.update(P, { reveal: revealOf(q), scores: calcScores(done, q.round), state: { phase: 'answer', n: Date.now() } });
   },
   wrong() { setPhase('wrong'); },
   drum() { setPhase('drum', { music: stopMusic() }); },

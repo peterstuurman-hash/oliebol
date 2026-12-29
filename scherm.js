@@ -1,6 +1,7 @@
 import { params, $, esc, createStore, setHtml, pick, hash, fmtPts, sortTeams, teamName, ranking, OLIEBOL, ROAST_WRONG, ROAST_EMPTY, PRAISE, LAST_PLACE, NOBODY, SERIOUS } from './common.js';
 
-const gid = params.get('g');
+// zonder ?g= pakt het scherm het spel van de supervisor in dezelfde browser
+const gid = params.get('g') || JSON.parse(localStorage.getItem('oliebol-sup') || 'null')?.gid;
 const stage = $('#stage'), strip = $('#strip'), player = $('#player');
 $('#glogo').innerHTML = OLIEBOL;
 const store = await createStore();
@@ -49,11 +50,15 @@ async function video(m) {
 function music(m) {
   stopVideo();
   if (m?.cmd === 'video') { player.pause(); clip = null; return video(m); }
-  if (!m || m.cmd !== 'play') { player.pause(); clip = null; return; }
+  if (!m || m.cmd !== 'play') { melding(''); player.pause(); clip = null; return; }
   clip = m;
+  melding('');
   player.src = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
   player.addEventListener('loadedmetadata', () => { player.currentTime = m.start || 0; player.play().catch(() => {}); }, { once: true });
 }
+const melding = t => { $('#melding').textContent = t; $('#melding').hidden = !t; };
+player.addEventListener('error', () => { if (clip) melding('Muziek niet gevonden. Ververs dit scherm en kies de map met mp3\'s.'); });
+if (!gid) { $('#startbtn').disabled = true; $('#folderinfo').textContent = 'Dit scherm hoort nog bij geen spel. Open het via de supervisor: ☰, Links en toestellen, Groot scherm.'; }
 const restart = () => { if (!clip) return; if (clip.loop) { player.currentTime = clip.start || 0; player.play().catch(() => {}); } else { player.pause(); clip = null; } };
 player.addEventListener('timeupdate', () => { if (clip?.end && player.currentTime >= clip.end) restart(); });
 player.addEventListener('ended', restart);
@@ -164,10 +169,10 @@ store.on(`pub/${gid}`, v => { pub = v || {}; render(); });
   function tik() {
     let s = Math.floor((doel - Date.now()) / 1000);
     if (s <= 0) { el.textContent = 'Gelukkig 2027!'; el.classList.add('klaar'); return; }
-    const d = Math.floor(s / 86400); s -= d * 86400;
+    const laatste = s < 86400; s %= 86400; // op de avond zelf tellen alleen uren, minuten en seconden
     const u = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    el.innerHTML = (d ? `<i>${d}d</i> ` : '') + `${p(u)}:${p(m)}:${p(sec)}`;
-    el.classList.toggle('spannend', !d && u === 0 && m < 10);
+    el.innerHTML = '<i>🍾</i> ' + `${p(u)}:${p(m)}:${p(sec)}`;
+    el.classList.toggle('spannend', laatste && u === 0 && m < 10);
   }
   tik(); setInterval(tik, 1000);
 })();
