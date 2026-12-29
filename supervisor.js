@@ -113,7 +113,7 @@ function textToQuestions(text) {
     if (a?.[3]) note = [note, a[3].trim()].filter(Boolean).join(' · ');
     const q = { id: `r${round}q${nr}`, round, nr, type: mus ? 'muziek' : 'open', text: textQ, answer: a ? a[2].trim() : '', points: 1, textB: '', answerB: '', pointsB: 1,
       music: mus ? `${round}-${nr}.mp3` : '', start: 0, end: null, loop: false, note };
-    if (spec) { const p = spec.split(/\s+/); const u = p.find(x => /^https?:/i.test(x)); if (u) Object.assign(q, parseLink(u)); const f = p.find(x => !/^https?:/i.test(x) && /\.\w{2,4}$/.test(x)); if (f) q.music = f; const r = p.find(x => /^[\d:.,]+-[\d:.,]*$/.test(x)); if (r) { const [s, e] = r.split('-'); q.start = secs(s) || 0; q.end = secs(e); } q.loop = p.some(x => /^loop$/i.test(x)); }
+    if (spec) { const p = spec.split(/\s+/); const u = p.find(x => /^https?:/i.test(x)); if (u) Object.assign(q, parseLink(u)); const f = p.find(x => !/^https?:/i.test(x) && /\.\w{2,4}$/.test(x)); if (f) q.music = f; const r = p.find(x => /^[\d:.,]+-[\d:.,]*$/.test(x)); if (r) { const [s, e] = r.split('-'); q.start = secs(s) || 0; q.end = secs(e); } q.loop = p.some(x => /^loop$/i.test(x)); if (p.some(x => /^(stil|mute)$/i.test(x))) q.mute = true; }
     out[q.id] = q;
   }
   return out;
@@ -201,7 +201,7 @@ function musicHtml(q) {
     ${q.music || q.video ? `<label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
     <label>eind <input type="number" min="0" step="1" data-q="end" value="${q.end || ''}" placeholder="–"></label>
     <label><input type="checkbox" data-q="loop" ${q.loop ? 'checked' : ''}> loop</label>
-    ${q.video ? `<label><input type="checkbox" data-q="sound" ${soundOnly(q) ? 'checked' : ''}> alleen geluid</label>` : ''}
+    ${q.video ? `<label><input type="checkbox" data-q="sound" ${soundOnly(q) ? 'checked' : ''}> alleen geluid</label><label><input type="checkbox" data-q="mute" ${q.mute ? 'checked' : ''}> geluid uit</label>` : ''}
     <button data-act="play">▶ Speel op scherm</button><button data-act="stopmusic">■ Stop</button>` : ''}
     ${q.spotify ? `<a class="btn" target="_blank" rel="noopener" href="${esc(q.spotify)}">Open in Spotify (speelt op dit toestel)</a>` : ''}</div>`;
 }
@@ -332,7 +332,7 @@ const acts = {
       reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
   play(d, frag) { const q0 = st.sec.questions[st.pub.q.id]; const door = st.pub.state?.phase !== 'question' && !frag; const q = door ? { ...q0, end: 0, loop: false } : q0; // na STOP: nummer speelt door tot de volgende vraag
-    if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: door || !!soundOnly(q), n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
+    if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: door || !!soundOnly(q), mute: !door && !!q.mute, n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
   fragment() { acts.play(null, true); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
