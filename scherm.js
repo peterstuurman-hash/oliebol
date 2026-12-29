@@ -37,7 +37,7 @@ $('#folder').addEventListener('change', e => {
 // YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
 let yt = null, ytTick = null, ytApi = null;
 function stopVideo() { clearInterval(ytTick); ytTick = null; try { yt?.destroy(); } catch {} yt = null; $('#video').hidden = true; $('#video').innerHTML = '<div id="ytbox"></div>'; }
-function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s); }); }
+function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; s.remove(); melding('YouTube laadt niet. Controleer het internet en druk nog eens op Speel.'); }; document.head.append(s); }); }
 async function video(m) {
   const YT = await loadYt(); $('#video').hidden = false; $('#video').classList.toggle('geluid', !!m.sound);
   const start = m.start || 0, end = m.end > start ? m.end : 0;
@@ -48,7 +48,7 @@ async function video(m) {
   ytTick = setInterval(() => { if (yt !== mine || !end || !mine.getCurrentTime) return; if (mine.getCurrentTime() >= end) { if (m.loop) mine.seekTo(start, true); else stopVideo(); } }, 200);
 }
 function music(m) {
-  stopVideo();
+  stopVideo(); melding('');
   if (m?.cmd === 'video') { player.pause(); clip = null; return video(m); }
   if (!m || m.cmd !== 'play') { melding(''); player.pause(); clip = null; return; }
   clip = m;
@@ -63,6 +63,7 @@ const restart = () => { if (!clip) return; if (clip.loop) { player.currentTime =
 player.addEventListener('timeupdate', () => { if (clip?.end && player.currentTime >= clip.end) restart(); });
 player.addEventListener('ended', restart);
 
+loadYt(); // alvast klaarzetten, dan hapert de eerste YouTube-vraag niet
 $('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remove(); document.documentElement.requestFullscreen?.().catch(() => {}); });
 
 /* ---------- beeld ---------- */
