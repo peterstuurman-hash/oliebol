@@ -8,7 +8,7 @@ const store = await createStore();
 let pub = {};
 const getoond = new Set(); // teams waarvan de kaart al in de lobby staat
 if (params.get('sb')) $('#gate').hidden = true; // storyboard: geen startscherm
-if (params.get('stijl') === 'zw') document.body.classList.add('zw'); // proef: zwart-wit
+if (params.get('stijl') !== 'bordeaux') document.body.classList.add('zw'); // zwart-wit is de standaard; &stijl=bordeaux geeft de oude stijl
 
 /* ---------- geluid ---------- */
 let ac, drumTimer;
