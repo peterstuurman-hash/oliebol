@@ -539,3 +539,36 @@ p.hint.center + .toon { display: flex; justify-content: center; }
 .wrong .scard q { font-size: calc(10vh / var(--n, 3) + 1.6vh); margin-top: .6vh; }
 body[data-phase=answer] #stage { padding-left: 20vw; }
 .wrong .scard .face { filter: none; object-fit: cover; }
+
+/* foto bij de vraag: links in het kader, tekst ernaast */
+.vak.metfoto { gap: 3vw; padding: 1.5vh 2vw; }
+.vak .qfoto { height: 100%; max-width: 62%; object-fit: contain; flex: 0 1 auto; }
+.vak.metfoto > span { flex: 1 1 0; min-width: 0; }
+
+/* vragenbeheer in de supervisor */
+.vlijst { display: grid; gap: 6px; margin-bottom: 10px; }
+.vrij { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 10px; align-items: center; text-align: left; width: 100%; padding: 10px 12px; font: inherit; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.vrij b { font-family: var(--display); font-size: 20px; text-align: center; }
+.vrij span { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.vrij i { display: block; opacity: .7; font-size: .88em; }
+.vrij em { font-style: normal; white-space: nowrap; opacity: .85; }
+.vrij.klaar { opacity: .5; }
+.blader { align-items: center; justify-content: space-between; margin-bottom: 10px; position: sticky; top: 52px; z-index: 4; background: var(--wall, #3a0d12); padding: 8px 0; }
+.blader b { font-family: var(--display); font-size: 18px; text-transform: uppercase; letter-spacing: .06em; text-align: center; flex: 1; }
+.bewerk .veld { display: block; margin-bottom: 12px; font-size: 14px; opacity: .95; }
+.bewerk .veld input, .bewerk .veld select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font-size: 17px; padding: 10px; }
+.bewerk .veld.kort { flex: 1 1 110px; }
+.bewerk .vink { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 16px; }
+.bewerk .vink input { width: 22px; height: 22px; }
+.bewerk .row { align-items: flex-end; }
+.qfotoklein { display: block; max-width: 100%; max-height: 220px; margin-bottom: 10px; border: 2px solid var(--gold); }
+
+/* champagnefles links van de klok: de hals wijst naar klok en logo, de straal spuit er in vlagen in een boog overheen */
+#fles { position: absolute; right: calc(100% + 9vh); bottom: 1vh; width: 5.2vh; height: 14vh; transform-origin: 50% 85%; transform: rotate(55deg); animation: flesschud 7s ease-in-out infinite; }
+#fles svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 .4vh .6vh #000a); }
+#spuit { position: absolute; left: -1.9vh; bottom: 9.9vh; width: 0; height: 0; z-index: 2; }
+#spuit i { position: absolute; left: 0; top: 0; width: calc(.7vh + var(--k) * .05vh); height: calc(.7vh + var(--k) * .05vh); border-radius: 50%; background: #fff7d6; box-shadow: 0 0 .8vh #ffe9a0; opacity: 0;
+  --ver: calc(9vh + var(--k) * 1.5vh); --top: calc(-5vh - var(--k) * .55vh); --val: calc(1vh + var(--k) * .6vh);
+  animation: spuit 7s linear infinite; animation-delay: calc(var(--k) * .09s); }
+@keyframes spuit { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 2% { opacity: 1; } 9% { transform: translate(calc(var(--ver) * .5), var(--top)) scale(1); opacity: 1; } 16% { opacity: .9; transform: translate(calc(var(--ver) * .85), calc(var(--top) * .35)); } 22% { opacity: 0; transform: translate(var(--ver), var(--val)) scale(.6); } 100% { opacity: 0; transform: translate(0, 0); } }
+@keyframes flesschud { 0%, 30%, 100% { transform: rotate(55deg); } 3% { transform: rotate(49deg); } 6% { transform: rotate(59deg); } 9% { transform: rotate(51deg); } 12% { transform: rotate(57deg); } 16% { transform: rotate(55deg); } }

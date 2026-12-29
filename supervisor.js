@@ -90,6 +90,15 @@ function rowsToQuestions(rows) {
     out[id] = { id, round, nr, type, text, answer: String(r.antwoord ?? '').trim(), points: pts(r.punten),
       textB: String(r.vraag_b ?? '').trim(), answerB: String(r.antwoord_b ?? '').trim(), pointsB: pts(r.punten_b),
       music, start: secs(r.start) || 0, end: secs(r.eind), loop: yes(r.loop), note: String(r.notitie ?? '').trim(), show: /^(ja|j|1|true|yes|x)$/i.test(String(r.tonen ?? r.in_beeld ?? '').trim()), ...parseLink(r.link || r.video || r.youtube || r.spotify) };
+    // extra kolommen: geluid en beeld van de video, en het fragment dat je na de vraag laat horen
+    const q = out[id], nee = v => /^(nee|n|no|0|false|uit)$/i.test(String(v ?? '').trim());
+    if (nee(r.geluid)) q.mute = true;
+    if (yes(r.beeld)) q.sound = false; else if (nee(r.beeld)) q.sound = true;
+    const na = String(r.na_muziek ?? '').trim(), naLink = parseLink(r.na_link).video;
+    if (na) q.aMusic = na;
+    if (naLink) q.aVideo = naLink;
+    if (secs(r.na_start) != null) q.aStart = secs(r.na_start);
+    if (secs(r.na_eind) != null) q.aEnd = secs(r.na_eind);
   }
   return splitFollowUps(out);
 }
@@ -143,6 +152,26 @@ const DEMO = [
   [2, 2, 'open', 'Hoeveel minuten duurt een voetbalwedstrijd zonder blessuretijd?', '90|negentig', 1, '', '', '', '', '', '', ''],
 ];
 const toRows = aoa => aoa.map(r => Object.fromEntries(HEAD.map((h, i) => [h, r[i]])));
+// alle velden van een vraag als Excel-rij; een foto bij de vraag past niet in Excel en blijft in de app
+const HEAD_UIT = ['ronde', 'nr', 'type', 'vraag', 'antwoord', 'punten', 'notitie', 'tonen', 'muziek', 'link', 'start', 'eind', 'loop', 'geluid', 'beeld', 'na_muziek', 'na_link', 'na_start', 'na_eind'];
+const jn = v => v ? 'ja' : 'nee';
+const rijVan = q => [q.round, q.nr, q.type, q.text, q.answer, q.points, q.note || '', jn(q.show), q.music || '', q.video ? `https://youtu.be/${q.video}` : q.spotify || '', q.start || '', q.end || '', q.loop ? 'ja' : '',
+  q.video ? jn(!q.mute) : '', q.video ? jn(!soundOnly(q)) : '', q.aMusic || '', q.aVideo ? `https://youtu.be/${q.aVideo}` : '', q.aStart ?? '', q.aEnd || ''];
+function downloadExcel(qs, naam) { const ws = XLSX.utils.aoa_to_sheet([HEAD_UIT, ...qs.map(rijVan)]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, naam); }
+// welk fragment het scherm moet spelen: 'frag' is het fragment bij de vraag, 'na' het fragment na de vraag (met het antwoord erin)
+function musicCmd(q, mode) {
+  const n = Date.now();
+  if (mode === 'na') {
+    const eigen = q.aVideo || q.aMusic, start = q.aStart != null ? q.aStart : eigen ? 0 : q.start || 0, end = q.aEnd || 0;
+    if (q.aVideo || (!q.aMusic && q.video)) return { cmd: 'video', id: q.aVideo || q.video, start, end, loop: false, sound: true, mute: false, n };
+    if (q.aMusic || q.music) return { cmd: 'play', file: q.aMusic || q.music, start, end, loop: false, n };
+    return null;
+  }
+  if (q.video) return { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: !!soundOnly(q), mute: !!q.mute, n };
+  if (q.music) return { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n };
+  return null;
+}
+const heeftNa = q => !!(q.music || q.video || q.aMusic || q.aVideo);
 
 /* ---------- foto's ---------- */
 async function toDataUrl(file) {
@@ -199,6 +228,61 @@ function setupHtml() {
   </section>`;
 }
 
+/* ---------- vragenbeheer ---------- */
+const vast = q => !!st.sec.done?.[q.id] || (st.pub.meta?.started && st.pub.q?.id === q.id && !['lobby', 'round', 'standings', 'final'].includes(st.pub.state?.phase));
+const mediaIcons = q => `${q.video ? '▶' : q.music ? '♪' : ''}${q.photo ? ' ▣' : ''}${q.aMusic || q.aVideo ? ' ↪' : ''}`;
+function vragenHtml() {
+  const qs = questions();
+  if (st.edit && st.sec.questions?.[st.edit]) return editHtml(st.sec.questions[st.edit]);
+  const rounds = [...new Set(qs.map(q => q.round))];
+  return `<section class="card"><h2>Vragen <span class="count">${qs.length}</span></h2>
+      <p class="hint">Tik op een vraag om hem te bewerken. ♪ mp3 · ▶ YouTube · ▣ foto · ↪ eigen fragment na de vraag</p>
+      <div class="row"><button data-act="newq">+ Nieuwe vraag</button>
+        <label class="btn">Upload (Excel of .txt)<input type="file" accept=".xlsx,.xls,.csv,.txt" data-upload hidden></label>
+        <button data-act="export" ${qs.length ? '' : 'disabled'}>Download als Excel</button>
+        <button class="ghost" data-act="template">Leeg sjabloon</button><button class="ghost" data-act="demo">Voorbeeldvragen</button></div></section>
+    ${rounds.map(r => { const rq = qs.filter(q => q.round === r); return `<section class="card"><h2>Ronde ${r} <span class="count">${rq.length}</span></h2>
+      <div class="vlijst">${rq.map(q => `<button class="vrij ${st.sec.done?.[q.id] ? 'klaar' : ''}" data-act="edit" data-q="${q.id}"><b>${q.nr}</b><span>${esc(q.text)}<i>${esc(firstAnswer(q.answer))}</i></span><em>${mediaIcons(q)}</em></button>`).join('')}</div>
+      <button class="ghost wide" data-act="newq" data-r="${r}">+ Vraag in ronde ${r}</button></section>`; }).join('')}`;
+}
+function editHtml(q) {
+  const all = questions(), i = all.findIndex(x => x.id === q.id), id = q.id, lock = vast(q);
+  const rounds = [...new Set([...all.map(x => x.round), Math.max(0, ...all.map(x => x.round)) + 1])].sort((a, b) => a - b);
+  const inRound = all.filter(x => x.round === q.round), pos = inRound.findIndex(x => x.id === id);
+  const link = q.video ? `https://youtu.be/${q.video}` : q.spotify || '', aLink = q.aVideo ? `https://youtu.be/${q.aVideo}` : '';
+  const F = (label, field, val, ph = '') => `<label class="veld">${label}<input type="text" data-e="${field}" data-id="${id}" value="${esc(val ?? '')}" placeholder="${esc(ph)}"></label>`;
+  const K = (label, field, val, ph = '') => `<label class="veld kort">${label}<input type="text" inputmode="decimal" data-e="${field}" data-id="${id}" value="${esc(val ?? '')}" placeholder="${esc(ph)}"></label>`;
+  const C = (label, field, on) => `<label class="vink"><input type="checkbox" data-e="${field}" data-id="${id}" ${on ? 'checked' : ''}> ${label}</label>`;
+  return `<button class="ghost wide" data-act="editoff">← Alle vragen</button><div class="row blader"><button data-act="edit" data-q="${all[i - 1]?.id || ''}" ${i > 0 ? '' : 'disabled'}>◀ Vorige</button><b>Ronde ${q.round} · vraag ${q.nr}</b><button data-act="edit" data-q="${all[i + 1]?.id || ''}" ${i < all.length - 1 ? '' : 'disabled'}>Volgende ▶</button></div>
+    <section class="card bewerk"><h2>Vraag</h2>
+      ${F('Vraag', 'text', q.text)}${F('Antwoord (meerdere goede antwoorden met | ertussen)', 'answer', q.answer)}${F('Notitie voor jezelf', 'note', q.note)}
+      <div class="row">${K('Punten', 'points', q.points)}
+        <label class="veld kort">Soort<select data-e="type" data-id="${id}">${['open', 'muziek', 'benadering'].map(t => `<option ${q.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      ${C('Vraag in beeld op het scherm', 'show', q.show)}</section>
+    <section class="card bewerk"><h2>Fragment bij de vraag</h2>
+      ${F('Mp3-bestand (naam in de muziekmap)', 'music', q.music, 'bijvoorbeeld 1-2.mp3')}${F('YouTube-link (gaat voor op de mp3)', 'link', link, 'plak hier een link')}
+      <div class="row">${K('Start (sec)', 'start', q.start || '', '0')}${K('Eind (sec)', 'end', q.end || '', 'tot einde')}</div>
+      ${C('Herhalen (loop)', 'loop', q.loop)}
+      ${q.video ? C('Geluid aan', 'geluid', !q.mute) + C('Beeld tonen', 'beeld', !soundOnly(q)) : ''}
+      <div class="row speel"><button data-act="test" data-q="${id}" ${q.music || q.video ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
+    <section class="card bewerk"><h2>Fragment na de vraag</h2>
+      <p class="hint">Dit speel je na STOP, met het antwoord erin. Laat mp3 en link leeg om hetzelfde nummer te gebruiken, met een eigen start en eind.</p>
+      ${F('Mp3-bestand', 'aMusic', q.aMusic, q.music ? 'zelfde: ' + q.music : 'bijvoorbeeld antwoord.mp3')}${F('YouTube-link', 'aLink', aLink, q.video ? 'zelfde video' : 'plak hier een link')}
+      <div class="row">${K('Start (sec)', 'aStart', q.aStart ?? '', q.aMusic || q.aVideo ? '0' : 'zelfde start')}${K('Eind (sec)', 'aEnd', q.aEnd || '', 'tot einde')}</div>
+      <div class="row speel"><button data-act="test" data-q="${id}" data-na="1" ${heeftNa(q) ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
+    <section class="card bewerk"><h2>Foto bij de vraag</h2>
+      ${q.photo ? `<img class="qfotoklein" src="${q.photo}" alt=""><div class="row"><label class="btn">Andere foto<input type="file" accept="image/*" data-e="photo" data-id="${id}" hidden></label><button class="ghost danger" data-act="delqphoto" data-q="${id}">Foto weghalen</button></div>`
+        : `<label class="btn">Foto kiezen<input type="file" accept="image/*" data-e="photo" data-id="${id}" hidden></label>`}</section>
+    <section class="card bewerk"><h2>Plaats</h2>
+      ${lock ? '<p class="hint">Deze vraag is al gespeeld of loopt nu. Verplaatsen en verwijderen kan niet meer.</p>' : `
+      <div class="row"><label class="veld kort">Ronde<select data-e="round" data-id="${id}">${rounds.map(r => `<option value="${r}" ${r === q.round ? 'selected' : ''}>${r}${all.some(x => x.round === r) ? '' : ' (nieuw)'}</option>`).join('')}</select></label>
+        <button data-act="moveq" data-q="${id}" data-d="-1" ${pos > 0 ? '' : 'disabled'}>▲ Eerder</button><button data-act="moveq" data-q="${id}" data-d="1" ${pos < inRound.length - 1 ? '' : 'disabled'}>▼ Later</button></div>
+      <button class="ghost danger wide" data-act="delq" data-q="${id}">Vraag verwijderen</button>`}</section>
+    <button class="wide" data-act="editoff">← Alle vragen</button>`;
+}
+// nummers in een ronde weer netjes 1, 2, 3 maken (zonder de vraag die weggaat)
+const renum = (round, zonder) => { const up = {}; questions().filter(x => x.round === round && x.id !== zonder).forEach((x, i) => { if (x.nr !== i + 1) up[`${x.id}/nr`] = i + 1; }); return up; };
+
 function musicHtml(q) {
   const link = q.video ? `https://youtu.be/${q.video}` : q.spotify || '';
   return `<div class="music">${q.music && !q.video ? `<b>♪ ${esc(q.music)}</b>` : ''}${q.video ? '<b>▶ YouTube-fragment</b>' : ''}
@@ -247,7 +331,7 @@ function gameHtml() {
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn;
   const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Stop</button></div>` : '';
-  const speelNa = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel door</button><button data-act="fragment">↻ Herhaal fragment</button><button data-act="stopmusic">■ Stop</button></div>` : '';
+  const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Stop</button></div>` : '';
   const meer = q => `<button class="ghost meerknop" data-act="meer">${st.meer ? 'Minder' : 'Meer'}</button>${st.meer ? `<div class="meer">
       ${toonVink(q)}
       <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${q.points}"></label>
@@ -263,8 +347,8 @@ function gameHtml() {
   if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${speelNa(cur)}${judgeHtml(cur)}
       <button class="wide" data-act="auto">Neem voorstellen over</button></section>
       <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>Toon antwoord</button>${blader}`; }
-  if (phase === 'answer') return `${cur.music || cur.video ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${blader}`;
-  if (phase === 'wrong') return (cur.music || cur.video ? `<section class="card">${speelNa(cur)}</section>` : '') + after + blader;
+  if (phase === 'answer') return `${heeftNa(cur) ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${blader}`;
+  if (phase === 'wrong') return (heeftNa(cur) ? `<section class="card">${speelNa(cur)}</section>` : '') + after + blader;
   if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
   return `<section class="card center"><h2>Afgelopen</h2></section>`;
 }
@@ -305,7 +389,7 @@ function pageHtml() {
   if (st.tab === 'stand') return standHtml();
   if (st.tab === 'links') return linksHtml();
   const [, , teamsSec, vragenSec, resetSec] = setupHtml().split(/(?=<section class="card">)/);
-  return st.tab === 'vragen' ? vragenSec + resetSec : teamsSec;
+  return st.tab === 'vragen' ? vragenHtml() + (st.edit ? '' : resetSec) : teamsSec;
 }
 function statusText() {
   const { pub } = st, ph = pub.state?.phase || 'lobby', q = pub.q;
@@ -341,7 +425,7 @@ app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50)
 const setPhase = (phase, extra = {}) => store.update(P, { state: { phase, n: Date.now() }, ...extra });
 const stopMusic = () => ({ cmd: 'stop', n: Date.now() });
 // wat het scherm en de teams van een vraag te zien krijgen
-const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!q.music, hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
+const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!(q.music || q.video), photo: q.photo || null, hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
 function revealOf(q) {
   const results = {};
   for (const t of teams()) { const a = answerOf(q.id, t.id); results[t.id] = { a: a.a || '', b: a.b || '', okA: !!verdict(q, t.id, 'a'), okB: !!(q.textB && verdict(q, t.id, 'b')), pts: pointsFor(q, t.id) }; }
@@ -349,6 +433,34 @@ function revealOf(q) {
 }
 
 const acts = {
+  edit(d) { if (!d.q) return; st.edit = d.q; document.activeElement?.blur(); pending = false; render(); scrollTo(0, 0); },
+  editoff() { st.edit = null; render(); },
+  async newq(d) {
+    const qs = questions(), round = +d?.r || qs.at(-1)?.round || 1, id = 'q' + rid(6);
+    await store.set(`${S}/questions/${id}`, { id, round, nr: qs.filter(q => q.round === round).length + 1, type: 'open', text: 'Nieuwe vraag', answer: '', points: 1, textB: '', answerB: '', pointsB: 1, music: '', start: 0, loop: false, note: '' });
+    st.edit = id; render(); scrollTo(0, 0);
+  },
+  async delq(d) {
+    const q = st.sec.questions[d.q]; if (!q || vast(q)) return;
+    if (!confirm(`Vraag ${q.round}.${q.nr} verwijderen?\n\n${q.text}`)) return;
+    const all = questions(), i = all.findIndex(x => x.id === q.id);
+    st.edit = (all[i + 1] || all[i - 1])?.id || null;
+    await store.update(`${S}/questions`, { ...renum(q.round, q.id), [q.id]: null }); toast('Vraag verwijderd');
+  },
+  async moveq(d) {
+    const q = st.sec.questions[d.q]; if (!q || vast(q)) return;
+    const rq = questions().filter(x => x.round === q.round), i = rq.findIndex(x => x.id === q.id), b = rq[i + +d.d]; if (!b) return;
+    if (vast(b)) return toast('Die plek is al gespeeld');
+    await store.update(`${S}/questions`, { [`${q.id}/nr`]: b.nr, [`${b.id}/nr`]: q.nr });
+  },
+  async moveround(id, round) {
+    const q = st.sec.questions[id]; if (!q || vast(q) || round === q.round) return;
+    await store.update(`${S}/questions`, { ...renum(q.round, id), [`${id}/round`]: round, [`${id}/nr`]: questions().filter(x => x.round === round).length + 1 });
+    toast(`Verplaatst naar ronde ${round}`);
+  },
+  delqphoto(d) { store.set(`${S}/questions/${d.q}/photo`, null); },
+  test(d) { const q = st.sec.questions[d.q], m = q && musicCmd(q, d.na ? 'na' : 'frag'); if (m) { store.set(`${P}/music`, m); toast('Speelt op het scherm'); } else toast('Geen fragment ingesteld'); },
+  export() { downloadExcel(questions(), 'paco-ciao-kwis-vragen.xlsx'); },
   meer() { st.meer = !st.meer; render(); },
   async copy(d) { try { await navigator.clipboard.writeText(d.v); toast('Link gekopieerd'); } catch { prompt('Kopieer de link:', d.v); } },
   addteam() { const order = Math.max(0, ...teams().map(t => t.order || 0)) + 1; store.set(`${P}/teams/${rid(8)}`, { order, name: '', members: '' }); },
@@ -358,7 +470,7 @@ const acts = {
   cdstop() { store.set(`${P}/countdown`, null); },
   okphoto(d) { store.set(`${P}/photook/${d.tid}/${d.pid}`, st.pub.photook?.[d.tid]?.[d.pid] ? null : true); },
   forcestart() { if (confirm('Toch starten? Teams zonder goedgekeurde foto krijgen de mascotte in beeld.')) acts.start(); },
-  template() { const ws = XLSX.utils.aoa_to_sheet([HEAD, ...DEMO]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, 'slimste-oliebol-vragen.xlsx'); },
+  template() { downloadExcel(Object.values(rowsToQuestions(toRows(DEMO))), 'paco-ciao-kwis-sjabloon.xlsx'); },
   demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
   async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
   start() { store.update(P, { countdown: null, meta: { started: true }, state: { phase: 'lobby', n: Date.now() } }); },
@@ -392,8 +504,8 @@ const acts = {
     await store.update(P, { ronde: q.round, scores: calcScores(done, q.round), ...Object.fromEntries(Object.keys(st.pub.answers?.[q.id] || {}).map(t => [`answers/${q.id}/${t}/sent`, null])) });
     acts.show(null, q);
   },
-  play(d, frag) { const q0 = st.sec.questions[st.pub.q.id]; const door = st.pub.state?.phase !== 'question' && !frag; const q = door ? { ...q0, end: 0, loop: false } : q0; // na STOP: nummer speelt door tot de volgende vraag
-    if (q.video) return store.set(`${P}/music`, { cmd: 'video', id: q.video, start: q.start || 0, end: q.end || 0, loop: !!q.loop, sound: door || !!soundOnly(q), mute: !door && !!q.mute, n: Date.now() }); store.set(`${P}/music`, { cmd: 'play', file: q.music, start: q.start || 0, end: q.end || 0, loop: !!q.loop, n: Date.now() }); },
+  // tijdens de vraag het fragment; na STOP het fragment na de vraag (met het antwoord), dat doorloopt tot de volgende vraag
+  play(d, frag) { const q = st.sec.questions[st.pub.q.id], m = musicCmd(q, st.pub.state?.phase !== 'question' && !frag ? 'na' : 'frag'); if (m) store.set(`${P}/music`, m); else toast('Geen fragment ingesteld'); },
   fragment() { acts.play(null, true); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
@@ -454,6 +566,26 @@ document.addEventListener('click', e => {
 
 app.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.e) {
+    const id = t.dataset.id, f = t.dataset.e, q = st.sec.questions?.[id]; if (!q) return;
+    const tijd = v => { const s = secs(v); return s == null || s < 0 ? null : s; };
+    let up;
+    if (f === 'round') return acts.moveround(id, +t.value);
+    if (f === 'photo') { if (!t.files[0]) return; try { up = { photo: await toDataUrl(t.files[0]) }; } catch { return toast('Foto lukte niet'); } }
+    else if (f === 'link') { const l = parseLink(t.value); if (t.value.trim() && !l.video && !l.spotify) toast('Dit is geen YouTube- of Spotify-link'); up = { video: l.video || null, spotify: l.spotify || null }; }
+    else if (f === 'aLink') { const l = parseLink(t.value); if (t.value.trim() && !l.video) toast('Dit is geen YouTube-link'); up = { aVideo: l.video || null }; }
+    else if (f === 'start') up = { start: tijd(t.value) || 0 };
+    else if (f === 'end' || f === 'aStart' || f === 'aEnd') up = { [f]: tijd(t.value) };
+    else if (f === 'points') up = { points: parseFloat(String(t.value).replace(',', '.')) || 0 };
+    else if (f === 'beeld') up = { sound: !t.checked };
+    else if (f === 'geluid') up = { mute: !t.checked };
+    else if (f === 'show' || f === 'loop') up = { [f]: t.checked };
+    else up = { [f]: t.value.trim() };
+    const all = Object.fromEntries(Object.entries(up).map(([k, v]) => [`${S}/questions/${id}/${k}`, v]));
+    // staat deze vraag nu op het scherm, dan gaat de wijziging daar meteen mee
+    if (st.pub.q?.id === id) { const nu = screenQ({ ...q, ...up }); for (const k of ['text', 'points', 'hide', 'type', 'music', 'photo']) all[`${P}/q/${k}`] = nu[k] ?? null; }
+    return store.update('', all);
+  }
   if (t.dataset.field) return store.set(`${P}/teams/${t.dataset.tid}/${t.dataset.field}`, t.value.trim());
   if (t.dataset.pts) { const v = parseFloat(t.value) || 0, id = st.pub.q.id; return store.update('', { [`${S}/questions/${id}/${t.dataset.pts}`]: v, [`${P}/q/${t.dataset.pts}`]: v }); }
   if (t.dataset.photo && t.files[0]) { try { await store.set(`${P}/photos/${t.dataset.photo}/${rid(6)}`, await toDataUrl(t.files[0])); toast('Foto opgeslagen'); } catch { toast('Foto lukte niet'); } return; }
@@ -466,6 +598,7 @@ app.addEventListener('change', async e => {
       if (/\.txt$/i.test(t.files[0].name)) qs = textToQuestions(await t.files[0].text());
       else { const wb = XLSX.read(await t.files[0].arrayBuffer()); qs = rowsToQuestions(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })); }
       if (!Object.keys(qs).length) return toast('Geen vragen gevonden. Klopt de kolom "vraag"?');
+      if (questions().length && !confirm(`De ${questions().length} vragen die er nu staan vervangen door de ${Object.keys(qs).length} uit dit bestand? Foto's bij vragen gaan dan verloren.`)) { t.value = ''; return; }
       await store.set(`${S}/questions`, qs); toast(`${Object.keys(qs).length} vragen geladen`);
     } catch (err) { console.error(err); toast('Bestand kon niet gelezen worden'); }
   }

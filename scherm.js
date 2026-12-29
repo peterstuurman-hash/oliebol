@@ -120,7 +120,7 @@ function view() {
   const regel = (t, cls = '') => `<span class="${cls}" style="font-size:${fs(t)}vh">${esc(t)}</span>`;
   if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; return `<div class="question ${ph}" style="--rest:${rest}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
-      <div class="vakwrap"><h1 class="vak">${!q.hide ? regel(q.text) : ph === 'closed' ? `<span class="wissel">${regel(nr, 'nr')}${regel(q.text, 'tekst')}</span>` : regel(nr)}</h1>
+      <div class="vakwrap"><h1 class="vak ${q.photo ? 'metfoto' : ''}">${q.photo ? `<img class="qfoto" src="${q.photo}" alt="">` : ''}${!q.hide ? regel(q.text) : ph === 'closed' ? `<span class="wissel">${regel(nr, 'nr')}${regel(q.text, 'tekst')}</span>` : regel(nr)}</h1>
         ${rest > 0 ? `<div class="stopstamp" style="--rest:${rest}ms">STOP!</div>` : ''}</div>
       <div class="onder"><div class="worth">${fmtPts(q.points)} punt${q.points === 1 ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div></div></div>`; }
   if (ph === 'answer' && rv) {
@@ -187,7 +187,7 @@ store.on(`pub/${gid}`, v => { pub = v || {}; render(); });
     if (s <= 0) { el.textContent = 'Gelukkig 2027!'; el.classList.add('klaar'); return; }
     const laatste = s < 86400; s %= 86400; // op de avond zelf tellen alleen uren, minuten en seconden
     const u = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    el.innerHTML = '<i>🍾</i> ' + `${p(u)}:${p(m)}:${p(sec)}`;
+    el.textContent = `${p(u)}:${p(m)}:${p(sec)}`;
     el.classList.toggle('spannend', laatste && u === 0 && m < 10);
   }
   tik(); setInterval(tik, 1000);
