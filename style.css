@@ -602,3 +602,13 @@ body.screen.zw::after { background: #000; box-shadow: 0 -.2vh 0 #333; }
 body.zw #stage, body.zw #strip { filter: grayscale(1) contrast(1.08); }
 body.zw #video, body.zw .fotogroot { border-color: #fff; background: #000; }
 body.zw #stamp #klok.spannend { color: #fff; }
+
+/* zwart-wit proef: donkere kaarten met witte letters, dunne witte lijn */
+body.zw .tcard, body.zw .standings li, body.zw .chip, body.zw .question h1, body.zw .answer h1, body.zw .scard, body.zw .vraagval { background: #141414; color: #f2f2f2; border: .35vh solid #f2f2f2; box-shadow: none; }
+body.zw .tcard *, body.zw .standings li *, body.zw .chip *, body.zw .scard *, body.zw h1.vak * { color: inherit; }
+body.zw .standings li:first-child { border-width: .8vh; }
+body.zw .chip.off { background: #000; border-color: #555; color: #888; }
+body.zw .chip i { background: #f2f2f2; } body.zw .chip.off i { background: #555; }
+body.zw .face { background: #222; border: .35vh solid #f2f2f2; outline: 0; }
+body.zw .vakwrap .stopstamp { background: #000; color: #f2f2f2; border: 1.2vh solid #f2f2f2; outline: 0; box-shadow: none; }
+body.zw .vakwrap .stopstamp::before, body.zw .vakwrap .stopstamp::after { border-color: #f2f2f2; }
