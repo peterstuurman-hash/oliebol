@@ -513,3 +513,6 @@ p.hint.center + .toon { display: flex; justify-content: center; }
 .sup .live b { color: #7ed48a; text-align: right; }
 .sup .live i { opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sup .jbtn button { min-width: 52px; min-height: 48px; font-size: 22px; }
+
+/* antwoord in hetzelfde kader als de vraag, zonder vraagtekst */
+.answer h1 { background: var(--sugar); color: #000; border: 1.2vh solid var(--gold); border-radius: 0; padding: 5vh 4vw; box-shadow: 0 2vh 4vh #000a, inset 0 0 0 .3vh #7a5a30; font-size: 11vh; }

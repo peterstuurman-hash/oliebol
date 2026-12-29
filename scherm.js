@@ -111,7 +111,7 @@ function view() {
       ${ph === 'closed' && stopRest() > 0 ? `<div class="stopstamp" style="--rest:${stopRest()}ms">STOP!</div>` : ''}</div>`;
   if (ph === 'answer' && rv) {
     const good = teams.filter(t => rv.results?.[t.id]?.pts > 0);
-    return `<div class="answer">${qhead(q)}<p class="qsmall">${esc(q.text)}</p>
+    return `<div class="answer">${qhead(q)}
       <h1>${esc(rv.answer)}</h1>${rv.answerB ? `<h2><span>B</span>${esc(rv.answerB)}</h2>` : ''}
       <div class="goodrow">${good.length ? good.map((t, i) => `<div class="gcard" style="animation-delay:${1 + i * 0.35}s">${face(t.id, q.id, 'blij')}<b>${esc(teamName(t))}</b><em>+${fmtPts(rv.results[t.id].pts)}</em></div>`).join('') : `<p class="nobody">Niemand goed</p>`}</div></div>`;
   }
