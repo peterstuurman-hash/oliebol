@@ -132,7 +132,7 @@ function view() {
   };
   if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; const foto = q.photo || (q.photoFile && local.get(String(q.photoFile).toLowerCase())) || ''; return `<div class="question ${ph}" style="--rest:${rest}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
-      <div class="vakwrap"><h1 class="vak ${foto ? 'metfoto' : ''}">${foto ? `<img class="qfoto" src="${foto}" alt="">` : ''}${!q.hide ? regel(q.text) : regel(nr)}</h1>
+      <div class="vakwrap"><h1 class="vak">${!q.hide ? regel(q.text) : regel(nr)}</h1>
         ${rest > 0 ? `<div class="stopstamp" style="--rest:${rest}ms">STOP!</div>` : ''}</div>
       <div class="onder"><div class="worth">${fmtPts(q.points)} punt${q.points === 1 ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div></div></div>`; }
   if (ph === 'answer' && rv) {
@@ -183,6 +183,9 @@ function render() {
     if (ph === 'standings' || ph === 'final') rankSound(ph === 'final'); else { rankTimers.forEach(clearTimeout); rankTimers = []; }
     lastPhase = ph;
   }
+  // foto bij de vraag: beeldvullend zolang de vraag open staat
+  { const fq = ph === 'question' ? pub.q : null, src = fq ? fq.photo || (fq.photoFile && local.get(String(fq.photoFile).toLowerCase())) || '' : '', el = $('#fotogroot');
+    if (el.dataset.src !== src) { el.dataset.src = src; el.hidden = !src; el.innerHTML = src ? `<img src="${src}" alt="">` : ''; } }
   if (pub.music && pub.music.n !== lastMusic) { lastMusic = pub.music.n; music(pub.music); }
   // zet de mp3 van deze vraag alvast klaar, zodat Speel zonder wachten start
   const pre = pub.q?.pre || [], wil = ph === 'question' ? pre[0] : ph === 'closed' || ph === 'answer' ? pre[1] ?? pre[0] : null;

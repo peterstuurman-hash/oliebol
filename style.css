@@ -586,3 +586,12 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
 /* videovenster groter */
 #video { width: min(92vw, 150vh); top: 51%; }
 #video.geluid { width: 320px; top: 0; }
+
+/* fotovraag zonder tekst: alleen de foto, zo groot als het kader */
+.vak.alleenfoto { padding: 1vh 1vw; }
+.vak.alleenfoto .qfoto { max-width: 100%; }
+
+/* foto bij de vraag: beeldvullend, in hetzelfde venster als een video */
+.fotogroot { position: fixed; z-index: 5; left: 50%; top: 51%; transform: translate(-50%, -50%); width: min(92vw, 150vh); aspect-ratio: 16 / 9; background: #0b0606; border: 1.2vh solid var(--gold); box-shadow: 0 2vh 5vh #000c; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.fotogroot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fotogroot[hidden] { display: none; }
