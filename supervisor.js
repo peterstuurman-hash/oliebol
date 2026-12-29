@@ -227,6 +227,8 @@ function setupHtml() {
     ${qs.length ? `<details><summary>Bekijk de vragen</summary><ol class="qlist">${qs.map(q => `<li>${toonVink(q)} <b>R${q.round}.${q.nr}</b> ${esc(q.text)} <i>${esc(firstAnswer(q.answer))}</i> <span class="tag">${fmtPts(q.points)} pt</span>${q.textB ? ` <span class="tag">B: ${esc(firstAnswer(q.answerB))} · ${fmtPts(q.pointsB)} pt</span>` : ''}${q.type !== 'open' ? ` <span class="tag">${q.type}${q.music ? ' ♪ ' + esc(q.music) : ''}</span>` : ''}</li>`).join('')}</ol></details>` : ''}
   </section>
   <section class="card">
+    <button class="wide" data-act="restart">↺ Spel opnieuw starten</button>
+    <p class="hint">Handig bij het testen: teams, foto's en vragen blijven staan. Alleen de antwoorden, de punten en de stand worden gewist.</p>
     <button class="ghost danger" data-act="reset">Alles wissen en opnieuw beginnen</button>
   </section>`;
 }
@@ -477,6 +479,14 @@ const acts = {
   forcestart() { if (confirm('Toch starten? Teams zonder goedgekeurde foto krijgen de mascotte in beeld.')) acts.start(); },
   template() { downloadExcel(Object.values(rowsToQuestions(toRows(DEMO))), 'paco-ciao-kwis-sjabloon.xlsx'); },
   demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
+  async restart() {
+    if (!confirm('Spel opnieuw starten? Alle antwoorden, punten en de stand worden gewist. Teams, foto\'s en vragen blijven staan.')) return;
+    for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown']) await store.set(`${P}/${k}`, null);
+    for (const k of ['judg', 'done', 'hold']) await store.set(`${S}/${k}`, null);
+    await store.set(`${P}/music`, stopMusic());
+    await store.set(`${P}/state`, { phase: 'lobby', n: Date.now() });
+    st.view = null; st.tab = null; toast('Het spel staat weer aan het begin');
+  },
   async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
   start() { store.update(P, { countdown: null, meta: { started: true }, state: { phase: 'lobby', n: Date.now() } }); },
   round(d) { const r = +d?.r || nextQ()?.round, q = questions().find(x => x.round === r && !st.sec.done?.[x.id]); if (q) store.update(P, { ronde: q.round, state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() }, music: stopMusic() }); },
