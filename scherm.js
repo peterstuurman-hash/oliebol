@@ -119,7 +119,14 @@ function view() {
   }
   // één vast kader voor vraagnummer, vraag en antwoord: het beeld blijft rustig, STOP valt er helemaal overheen
   const fs = t => { const n = String(t ?? '').length; return n <= 14 ? 12 : n <= 30 ? 9 : n <= 70 ? 6.5 : n <= 130 ? 5 : 4; };
-  const regel = (t, cls = '') => `<span class="${cls}" style="font-size:${fs(t)}vh">${esc(t)}</span>`;
+  // meer regels (Enter in de cel, of " / " ertussen) komen onder elkaar, zo groot als in het vak past
+  const regel = (t, cls = '') => {
+    const rs = String(t ?? '').split(/\r?\n|\s\/\s/).map(x => x.trim()).filter(Boolean);
+    if (rs.length < 2) return `<span class="${cls}" style="font-size:${fs(t)}vh">${esc(t)}</span>`;
+    const langst = Math.max(...rs.map(x => x.length));
+    const maat = Math.max(3, Math.min(9, 26 / rs.length, 280 / langst)).toFixed(1);
+    return `<span class="${cls} regels" style="font-size:${maat}vh">${rs.map(x => `<span>${esc(x)}</span>`).join('')}</span>`;
+  };
   if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; const foto = q.photo || (q.photoFile && local.get(String(q.photoFile).toLowerCase())) || ''; return `<div class="question ${ph}" style="--rest:${rest}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
       <div class="vakwrap"><h1 class="vak ${foto ? 'metfoto' : ''}">${foto ? `<img class="qfoto" src="${foto}" alt="">` : ''}${!q.hide ? regel(q.text) : regel(nr)}</h1>

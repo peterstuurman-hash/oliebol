@@ -577,3 +577,8 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
 #stage > .question, #stage > .answer { padding-top: 13vh; }
 .vakwrap { height: 40vh; }
 .onder { height: 20vh; margin-top: 2.5vh; }
+
+/* meer regels onder elkaar in het kader */
+.vak .regels { display: flex; flex-direction: column; align-items: center; gap: .12em; line-height: 1.08; }
+.vak .regels > span { display: block; white-space: nowrap; }
+.vak .regels > span:last-child:not(:first-child) { margin-top: .35em; }
