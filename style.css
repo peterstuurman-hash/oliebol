@@ -365,7 +365,7 @@ body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phas
 #stamp #klok.klaar { color: var(--gold); font-size: 3.2vh; }
 .devstate { font-size: 13px; color: var(--gold); margin: 6px 0 10px; }
 .devstate.warn { color: var(--red); }
-.moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.moods { display: grid; grid-template-columns: minmax(0, 220px); justify-content: center; gap: 8px; }
 .mood { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 8px 6px; border: 1px dashed var(--line); background: #141312; cursor: pointer; }
 .mood.done { border: 1px solid var(--gold); }
 .mood.busy { opacity: .5; }
@@ -599,7 +599,8 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
 /* proefstijl zwart-wit (scherm.html?...&stijl=zw): alles zwart en wit, alleen de fles in kleur */
 body.screen.zw { --gold: #f2f2f2; --sugar: #ffffff; --wall: #000; --wall2: #000; --night: #000; background: #000; }
 body.screen.zw::after { background: #000; box-shadow: 0 -.2vh 0 #333; }
-body.zw #stage, body.zw #strip { filter: grayscale(1) contrast(1.08); }
+body.screen.zw { --green: #f2f2f2; --red: #cfcfcf; --pink: #dddddd; --dough: #cfcfcf; }
+body.zw .face { filter: none; }
 body.zw #video, body.zw .fotogroot { border-color: #fff; background: #000; }
 body.zw #stamp #klok.spannend { color: #fff; }
 

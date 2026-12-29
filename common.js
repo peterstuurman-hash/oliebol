@@ -175,9 +175,7 @@ ROAST_EMPTY.push(
 
 /* ---------- teamfoto's: de captain maakt er drie ---------- */
 export const MOODS = [
-  { key: 'blij', label: 'Juichend', hint: 'Alsof jullie net gewonnen hebben.' },
-  { key: 'sip', label: 'Verdrietig', hint: 'Alsof alles fout was. Dat komt nog.' },
-  { key: 'boos', label: 'Boos', hint: 'Alsof de jury jullie heeft bestolen.' },
+  { key: 'blij', label: 'Teamfoto', hint: '' },
 ];
 export async function photoUrl(file) {
   const bmp = await createImageBitmap(file);

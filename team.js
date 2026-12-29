@@ -20,13 +20,13 @@ const save = extra => { if (!st.q || !active()) return; store.update(`${P}/answe
 
 function photosHtml() {
   const n = MOODS.filter(m => st.photos?.[m.key]).length;
-  return `<section class="card"><h2>Teamfoto's <span class="count">${n}/3</span></h2>
+  return `<section class="card"><h2>Teamfoto</h2>
     <div class="moods">${MOODS.map(m => `<label class="mood ${st.photos?.[m.key] ? 'done' : ''}">${st.photos?.[m.key] ? `<img src="${st.photos[m.key]}" alt="">` : '<span class="cam">📷</span>'}<b>${m.label}</b>${st.photos?.[m.key] ? `<small>${st.ok?.[m.key] ? '✓ goedgekeurd' : 'wacht op jury'}</small>` : ''}<input type="file" accept="image/*" capture="user" data-mood="${m.key}" hidden></label>`).join('')}</div></section>`;
 }
 
 function photoStep(m) {
   const i = MOODS.indexOf(m);
-  return `<section class="card center"><p class="qmeta">Foto ${i + 1} van ${MOODS.length}</p><h2 class="moodname">${m.label}</h2>
+  return `<section class="card center"><h2 class="moodname">${m.label}</h2>
     <label class="big go shot">📷 Foto<input type="file" accept="image/*" capture="user" data-mood="${m.key}" hidden></label></section>`;
 }
 

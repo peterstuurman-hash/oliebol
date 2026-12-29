@@ -84,7 +84,7 @@ loadYt(); // alvast klaarzetten, dan hapert de eerste YouTube-vraag niet
 $('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remove(); document.documentElement.requestFullscreen?.().catch(() => {}); });
 
 /* ---------- beeld ---------- */
-const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (mood && all[mood] && ok[mood]) return all[mood]; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
+const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (all.blij && ok.blij) return all.blij; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
 const face = (tid, seed, mood) => { const src = photoOf(tid, seed, mood); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
 // vijf seconden na STOP valt de vraagtekst over het STOP-bord heen
 const stopRest = () => Math.max(0, 5000 - (Date.now() - (pub.state?.n || 0)));
@@ -114,7 +114,7 @@ function view() {
   if (pub.meta?.started && ph === 'round') return `<div class="roundcard"><p class="jury">De Paco Ciao Kwis</p><h1>Ronde <em>${pub.state.round}</em></h1><div class="worth">${pub.state.count} vragen</div></div>`;
   if (!pub.meta?.started || ph === 'lobby' || !q) {
     // een teamkaart komt pas in beeld als het team klaar is: naam en drie goedgekeurde foto's
-    const klaar = teams.filter(t => pub.meta?.started || (t.name && ['blij', 'sip', 'boos'].every(m => pub.photos?.[t.id]?.[m] && pub.photook?.[t.id]?.[m])));
+    const klaar = teams.filter(t => pub.meta?.started || (t.name && ['blij'].every(m => pub.photos?.[t.id]?.[m] && pub.photook?.[t.id]?.[m])));
     const kaarten = klaar.map(t => { const nieuw = !getoond.has(t.id); getoond.add(t.id); return `<div class="tcard ${nieuw ? 'nieuw' : ''}">${face(t.id, 'lobby', 'blij')}<b>${esc(teamName(t))}</b></div>`; }).join('');
     return `<div class="lobby">
       <h1>De Paco Ciao <em>Kwis</em></h1>
