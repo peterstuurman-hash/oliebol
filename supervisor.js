@@ -346,7 +346,7 @@ function gameHtml() {
   const antw = q => `<p class="qans">${esc(q.answer.replaceAll('|', ' / '))}</p>`;
   const blader = seenQs().some(q => q.id !== cur?.id || phase === 'lobby' || phase === 'round') ? '<button class="ghost wide" data-act="view">◀ Terugbladeren</button>' : '';
 
-  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (nextBtn || `<section class="card center"><h2>Afgelopen</h2></section>`) + rondesHtml(next, roundShown) + blader;
+  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (nextBtn || `<section class="card center"><h2>Afgelopen</h2></section><button class="big go" data-act="restart">↺ Start spel opnieuw</button>`) + rondesHtml(next, roundShown) + blader;
   if (phase === 'question') return `<section class="card qbox">
       <p class="qtext">${esc(cur.text)}</p>${antw(cur)}${cur.note ? `<p class="qnote">${esc(cur.note)}</p>` : ''}${speel(cur)}${meer(cur)}</section>
     <section class="card binnen">${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live ${a.sent ? 'sent' : ''}"><span>${esc(teamName(t))}</span><i>${esc(a.a || '')}</i><b>${a.sent ? '✓' : ''}</b></div>`; }).join('')}</section>
@@ -357,7 +357,7 @@ function gameHtml() {
   if (phase === 'answer') return `${heeftNa(cur) ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${blader}`;
   if (phase === 'wrong') return (heeftNa(cur) ? `<section class="card">${speelNa(cur)}</section>` : '') + after + blader;
   if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
-  return `<section class="card center"><h2>Afgelopen</h2></section>`;
+  return `<section class="card center"><h2>Afgelopen</h2></section><button class="big go" data-act="restart">↺ Start spel opnieuw</button>`;
 }
 
 // een knop per ronde, om zelf te kiezen welke ronde begint
@@ -425,6 +425,7 @@ function menuHtml() {
   const ph = st.pub.state?.phase, terug = st.pub.meta?.started && !st.sec.hold && !st.view && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
   const item = (tab, label) => `<button data-tab="${tab}" class="${st.tab === tab ? 'on' : ''}">${label}</button>`;
   return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('karaoke', '🎤 Karaoke')}
+    ${st.pub.meta?.started ? '<button class="menuback" data-act="restart">↺ Start spel opnieuw</button>' : ''}
     ${terug ? '<button data-act="back" class="menuback">↩ Eén stap terug</button>' : ''}
     ${!st.pub.meta?.started && teams().length && questions().length ? '<button data-act="forcestart" class="menuback">Noodstart zonder foto\'s</button>' : ''}`;
 }
@@ -503,7 +504,7 @@ const acts = {
     for (const k of ['judg', 'done', 'hold']) await store.set(`${S}/${k}`, null);
     await store.set(`${P}/music`, stopMusic());
     await store.set(`${P}/state`, { phase: 'lobby', n: Date.now() });
-    st.view = null; st.tab = null; toast('Het spel staat weer aan het begin');
+    st.view = null; st.tab = 'game'; st.menu = false; toast('Het spel staat weer aan het begin');
   },
   async reset() { if (!confirm('Echt ALLES wissen: teams, foto\'s, vragen en scores?')) return; await store.set(P, null); await store.set(S, null); toast('Alles gewist'); },
   start() { store.update(P, { countdown: null, meta: { started: true }, state: { phase: 'lobby', n: Date.now() } }); },
