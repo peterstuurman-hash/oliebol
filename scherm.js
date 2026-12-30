@@ -234,7 +234,7 @@ function view() {
     return `<span class="${cls} regels" style="font-size:${maat}vh">${rs.map(x => `<span>${esc(x)}</span>`).join('')}</span>`;
   };
   if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; const foto = q.fotoAan && (q.photo || q.photoFile && local.get(String(q.photoFile).toLowerCase())) || ''; return `<div class="question ${ph}" style="--rest:${rest}ms">
-      ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
+      ${qhead(q)}
       <div class="vakwrap"><h1 class="vak">${!q.hide ? regel(q.text) : regel(nr)}</h1>
         ${rest > 0 ? `<div class="stopstamp" style="--rest:${rest}ms">STOP!</div>` : ''}</div>
       <div class="onder"><div class="worth">${fmtPts(q.points)} punt${q.points === 1 ? '' : 'en'}${q.type === 'benadering' ? ' · wie zit er het dichtst bij?' : ''}</div></div></div>`; }
