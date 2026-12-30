@@ -135,15 +135,15 @@ async function video(m) {
 }
 function music(m) {
   if (m && m.cmd !== 'stop') stopShow();
-  stopVideo(); melding('');
+  stopVideo(); melding(''); player.onloadedmetadata = null; // een oude startopdracht mag nooit het volgende nummer starten
   if (m?.cmd === 'video') { player.pause(); clip = null; return video(m); }
   if (!m || m.cmd !== 'play') { melding(''); player.pause(); clip = null; return; }
   clip = m;
   melding('');
   const url = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
-  const go = () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk nog eens op Start fragment.")); };
+  const go = () => { player.onloadedmetadata = null; if (clip !== m) return; player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk nog eens op Start fragment.")); };
   // staat het bestand al klaar (vooraf geladen of net gespeeld), dan start het meteen
-  if (player.src === url && player.readyState >= 1) go(); else { player.src = url; player.addEventListener('loadedmetadata', go, { once: true }); }
+  if (player.src === url && player.readyState >= 1) go(); else { player.onloadedmetadata = go; player.src = url; }
 }
 const melding = t => { $('#melding').textContent = t; $('#melding').hidden = !t; };
 player.addEventListener('error', () => { if (clip) melding(local.size ? `${clip.file} staat niet in de gekozen map (${local.size} bestanden).` : `Geen map met mp3's gekozen. Ververs dit scherm en kies de map; gezocht: ${clip.file}`); });
@@ -250,7 +250,7 @@ function trackAlive() {
 const isAlive = tid => params.get('sb') ? tid !== 't4' : Date.now() - (seen[tid] || 0) < 12000;
 setInterval(() => setHtml(strip, stripHtml()), 2000);
 
-let lastPhase = null, lastMusic = 0;
+let lastPhase = null, lastMusic = null;
 function render() {
   const ph = pub.state?.phase || 'lobby';
   document.body.dataset.phase = ph;
@@ -266,11 +266,12 @@ function render() {
     if (el.dataset.src !== src) { el.dataset.src = src; el.hidden = !src; el.innerHTML = src ? `<img src="${src}" alt="">` : ''; } }
   { const z = !!pub.zwart && !pub.karaoke?.on; $('#zwart').hidden = !z; document.body.classList.toggle('zwartbeeld', z); }
   karaoke(); showTik();
-  if (pub.music && pub.music.n !== lastMusic)
- { lastMusic = pub.music.n; music(pub.music); }
+  // na verversen speelt een oude opdracht niet opnieuw; alleen een nieuwe tik start iets
+  const mn = pub.music?.n || 0;
+  if (lastMusic === null) lastMusic = mn; else if (mn !== lastMusic) { lastMusic = mn; music(pub.music); }
   // zet de mp3 van deze vraag alvast klaar, zodat Speel zonder wachten start
   const pre = pub.q?.pre || [], wil = ph === 'question' ? pre[0] : ph === 'closed' || ph === 'answer' ? pre[1] ?? pre[0] : null;
-  if (wil && player.paused && lastPre !== pub.q.id + ':' + wil) { lastPre = pub.q.id + ':' + wil; const u = opHash.get(wil); if (u && player.src !== u) { clip = null; player.src = u; player.load(); } }
+  if (wil && player.paused && lastPre !== pub.q.id + ':' + wil) { lastPre = pub.q.id + ':' + wil; const u = opHash.get(wil); if (u && player.src !== u) { clip = null; player.onloadedmetadata = null; player.src = u; player.load(); } }
 }
 
 // het kieslijstje van de browser haalt het scherm uit volledig beeld: zet het terug, anders bij de eerstvolgende klik
