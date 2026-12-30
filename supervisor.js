@@ -36,6 +36,12 @@ const questions = () => Object.values(st.sec.questions || {}).sort((a, b) => a.r
 // eerst de rest van de gekozen ronde, daarna de eerste vraag die nog niet geweest is
 const nextQ = () => { const open = questions().filter(q => !st.sec.done?.[q.id]); return open.find(q => q.round === st.pub.ronde) || open[0]; };
 // vragen waar je naar terug kunt bladeren, in de volgorde waarin ze gespeeld zijn: alles wat geweest is, plus de vraag die nu loopt
+// de eindstand komt na de laatste ronde, ook als er onderweg een vraag is overgeslagen; niet als een hele ronde nog moet
+const einde = () => {
+  if (!nextQ()) return true;
+  const qs = questions(), klaar = q => !!st.sec.done?.[q.id], laatste = Math.max(...qs.map(q => q.round));
+  return st.pub.q?.round === laatste && qs.every(q => q.round !== laatste || klaar(q)) && qs.every(q => qs.some(x => x.round === q.round && klaar(x)));
+};
 const seenQs = () => questions().filter(q => st.sec.done?.[q.id] || (q.id === st.pub.q?.id && !['lobby', 'round'].includes(st.pub.state?.phase)))
   .sort((a, b) => playedAt(a) - playedAt(b));
 const playedAt = q => { const d = st.sec.done?.[q.id]; return d ? +d : Infinity; };
@@ -358,7 +364,7 @@ function gameHtml() {
   const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
   const nextBtn = !next || (firstOfRound && !roundShown) ? '' : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
-  const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn || rondesHtml(next, roundShown);
+  const after = lastOfRound ? `<button class="big go" data-act="go">Toon de ${einde() ? 'eindstand' : 'stand'}</button>${einde() && next ? '<button class="ghost wide" data-act="go" data-tussen="1">Nog niet klaar: toon de tussenstand</button>' : ''}` : nextBtn || rondesHtml(next, roundShown);
   const loopt = !!pub.q?.fotoAan || ['play', 'video'].includes(pub.music?.cmd);
   const mis = pub.meldscherm ? `<p class="devstate warn">Het grote scherm meldt: ${esc(pub.meldscherm)}</p>` : '';
   const speel = q => !(q.music || q.video || q.photo || q.photoFile) ? '' : loopt
@@ -376,7 +382,7 @@ function gameHtml() {
   const puntenKnop = '<button class="ghost wide" data-act="juryopen">± Straf- of extra punten</button>';
   const blader = seenQs().some(q => q.id !== cur?.id || phase === 'lobby' || phase === 'round') ? '<button class="ghost wide" data-act="view">◀ Terugbladeren</button>' : '';
 
-  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (next ? nextBtn : '<section class="card center"><h2>Afgelopen</h2></section>') + rondesHtml(next, roundShown) + (phase === 'standings' ? puntenKnop : '') + blader + '<button class="ghost danger wide" data-act="restart">↺ Start spel opnieuw</button>';
+  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (phase === 'standings' && einde() ? '<button class="big go" data-act="go">Toon de eindstand</button>' : '') + (next ? nextBtn : '<section class="card center"><h2>Afgelopen</h2></section>') + rondesHtml(next, roundShown) + (phase === 'standings' ? puntenKnop : '') + blader + '<button class="ghost danger wide" data-act="restart">↺ Start spel opnieuw</button>';
   if (phase === 'question') return `<section class="card qbox">
       <p class="qtext">${esc(cur.text)}</p>${cur.textB ? `<p class="qtext sub">B: ${esc(cur.textB)}</p>` : ''}${speel(cur)}</section>
     <section class="card binnen" id="binnen"></section>
@@ -386,6 +392,7 @@ function gameHtml() {
   if (phase === 'answer') return `${heeftNa(cur) ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${puntenKnop}${blader}`;
   if (phase === 'wrong') return (heeftNa(cur) ? `<section class="card">${speelNa(cur)}</section>` : '') + after + puntenKnop + blader;
   if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
+  if (next) return `<section class="card center"><h2>Afgelopen</h2><p class="hint">Niet alle vragen zijn gespeeld. Je kunt hieronder nog verder.</p></section>${rondesHtml(next, roundShown)}<button class="ghost danger wide" data-act="restart">↺ Start spel opnieuw</button>`;
   return `<section class="card center"><h2>Afgelopen</h2></section><button class="big go" data-act="restart">↺ Start spel opnieuw</button>`;
 }
 
@@ -754,7 +761,7 @@ const acts = {
   },
   wrong() { setPhase('wrong'); },
   drum() { setPhase('drum', { music: stopMusic() }); },
-  go() { setPhase(nextQ() ? 'standings' : 'final', { music: stopMusic() }); },
+  go(d) { setPhase(einde() && !d?.tussen ? 'final' : 'standings', { music: stopMusic() }); },
 };
 
 document.addEventListener('click', e => {
