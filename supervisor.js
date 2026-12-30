@@ -279,7 +279,7 @@ function editHtml(q) {
       <div class="row speel"><button data-act="test" data-q="${id}" data-na="1" ${heeftNa(q) ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
     <section class="card bewerk"><h2>Foto bij de vraag</h2>
       ${F('Fotobestand (naam in de map op de schermlaptop)', 'photoFile', q.photoFile, 'bijvoorbeeld 101.jpg')}
-      <p class="hint">Of kies hieronder een foto vanaf dit toestel. Die gaat voor op het bestand, maar zit niet in de Excel.</p>
+      <p class="hint">Of kies hieronder een foto vanaf dit toestel. In de Excel komt alleen de naam: zet de foto dus ook in de map op de schermlaptop.</p>
       ${q.photo ? `<img class="qfotoklein" src="${q.photo}" alt=""><div class="row"><label class="btn">Andere foto<input type="file" accept="image/*" data-e="photo" data-id="${id}" hidden></label><button class="ghost danger" data-act="delqphoto" data-q="${id}">Foto weghalen</button></div>`
         : `<label class="btn">Foto kiezen<input type="file" accept="image/*" data-e="photo" data-id="${id}" hidden></label>`}</section>
     <section class="card bewerk"><h2>Plaats</h2>
@@ -539,7 +539,7 @@ const acts = {
     await store.update(`${S}/questions`, { ...renum(q.round, id), [`${id}/round`]: round, [`${id}/nr`]: questions().filter(x => x.round === round).length + 1 });
     toast(`Verplaatst naar ronde ${round}`);
   },
-  delqphoto(d) { store.set(`${S}/questions/${d.q}/photo`, null); },
+  delqphoto(d) { store.update(`${S}/questions/${d.q}`, { photo: null, photoFile: null }); },
   test(d) { const q = st.sec.questions[d.q], m = q && musicCmd(q, d.na ? 'na' : 'frag'); if (m) { store.set(`${P}/music`, m); toast('Speelt op het scherm'); } else toast('Geen fragment ingesteld'); },
   export() { downloadExcel(questions(), 'paco-ciao-kwis-vragen.xlsx'); },
   meer() { st.meer = !st.meer; render(); },
@@ -708,7 +708,7 @@ app.addEventListener('change', async e => {
     const tijd = v => { const s = secs(v); return s == null || s < 0 ? null : s; };
     let up;
     if (f === 'round') return acts.moveround(id, +t.value);
-    if (f === 'photo') { if (!t.files[0]) return; try { up = { photo: await toDataUrl(t.files[0]) }; } catch { return toast('Foto lukte niet'); } }
+    if (f === 'photo') { if (!t.files[0]) return; try { up = { photo: await toDataUrl(t.files[0]), photoFile: t.files[0].name }; } catch { return toast('Foto lukte niet'); } }
     else if (f === 'musicPick' || f === 'aMusicPick') {
       const naam = t.files[0]?.name; if (!naam) return;
       up = f === 'musicPick' ? { music: naam, video: null, spotify: null } : { aMusic: naam, aVideo: null };

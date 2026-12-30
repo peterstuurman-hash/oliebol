@@ -29,13 +29,49 @@ function stopDrum() { clearInterval(drumTimer); drumTimer = null; }
 const crash = () => { const t = ctx().currentTime; noise(t, 1.8, 0.6, 'highpass', 3500); noise(t, 0.3, 0.9, 'lowpass', 120); };
 // tussenstand: bij elke naam die in beeld valt een klap met een oplopende toon, de nummer 1 krijgt een bekkenslag
 function toon(t, freq, dur = 0.35, gain = 0.3) { const c = ctx(), o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(freq, t); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur); }
-let rankTimers = [];
+let rankTimers = [], rankKlaar = Infinity;
+// tijdplan in seconden: iedereen op een rij, dan een stilte met tromgeroffel, dan de nummer 1
+const rankPlan = (n, final) => { const stap = final ? 2 : 1.2, top = n < 2 ? 1.2 : (n - 2) * stap + (final ? 4.2 : 3); return { top, op: i => i === 0 ? top : (n - 1 - i) * stap }; };
+const RAAK = 0.42; // zo lang na de start van de zoef slaat de nummer 1 in
+let mixer;
+const uit = () => { if (!mixer) { mixer = ctx().createDynamicsCompressor(); mixer.connect(ctx().destination); } return mixer; };
+// de zoef: ruis die van laag naar hoog en van links naar rechts over het scherm trekt, op zijn hardst bij de inslag
+function zoefGeluid(t, aanloop, na) {
+  const c = ctx(), dur = aanloop + na, buf = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner();
+  src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.1;
+  f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(5200, t + aanloop); f.frequency.exponentialRampToValueAtTime(260, t + dur);
+  g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(1.8, t + aanloop); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  p.pan.setValueAtTime(-1, t); p.pan.linearRampToValueAtTime(-0.5, t + aanloop * 0.7); p.pan.linearRampToValueAtTime(0.9, t + dur);
+  src.connect(f).connect(g).connect(p).connect(uit()); src.start(t);
+}
+// diepe dreun die wegzakt
+function dreun(t, gain, dur) { const c = ctx(), o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(34, t + dur * 0.7); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(uit()); o.start(t); o.stop(t + dur); }
+const schud = (kracht, ms) => $('.standings')?.animate([0, 1, -0.9, 0.7, -0.5, 0.3, 0].map((x, i) => ({ transform: `translate(${x * kracht}vw, ${(i % 2 ? 1 : -1) * Math.abs(x) * kracht * 0.7}vh)` })), { duration: ms });
+function stopStand() { rankTimers.forEach(clearTimeout); rankTimers = []; const z = $('#zoef'); if (z) z.innerHTML = ''; }
 function rankSound(final) {
-  rankTimers.forEach(clearTimeout); rankTimers = [];
-  const n = ranking(pub.teams, pub.scores).length, stap = final ? 2 : 1.1, ladder = [262, 294, 330, 392, 440, 523];
-  for (let k = 0; k < n; k++) rankTimers.push(setTimeout(() => { const t = ctx().currentTime, top = k === n - 1;
-    noise(t, 0.18, 0.8, 'lowpass', 140); toon(t, ladder[Math.min(ladder.length - 1, ladder.length - n + k)] || 262, top ? 0.9 : 0.35);
-    if (top) { crash(); toon(t + 0.12, 659, 0.9, 0.22); toon(t + 0.24, 784, 1.1, 0.22); } }, k * stap * 1000 + 150));
+  stopStand();
+  const n = ranking(pub.teams, pub.scores).length, plan = rankPlan(n, final), ladder = [262, 294, 330, 392, 440, 523];
+  rankKlaar = Date.now() + (plan.top + 2.5) * 1000;
+  const na = (s, fn) => rankTimers.push(setTimeout(fn, s * 1000));
+  if (!n) return;
+  for (let i = n - 1; i > 0; i--) na(plan.op(i) + 0.2, () => { const t = ctx().currentTime, k = n - 1 - i;
+    noise(t, 0.2, 0.9, 'lowpass', 140); dreun(t, 0.7, 0.45); toon(t, ladder[Math.max(0, ladder.length - n + k)], 0.35); schud(0.5 + k * 0.15, 260); });
+  const lijnen = Array.from({ length: 22 }, (_, i) => `<i style="top:${(i * 41) % 100}%;--d:${(i * 0.055).toFixed(2)}s;--w:${30 + (i * 17) % 50}vw"></i>`).join('');
+  const snippers = Array.from({ length: final ? 160 : 90 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 17) * 0.11}s;--v:${2.4 + (i % 5) * 0.45}s;--k:${['#ffc83d', '#fff', '#e0a020', '#fff3c4', '#ffdf80'][i % 5]}"></i>`).join('');
+  na(Math.max(0, plan.top - 1.7), () => { const t = ctx().currentTime; for (let x = 0; x < 1.3; x += 0.05) noise(t + x, 0.08, 0.12 + x * 0.35, 'bandpass', 220); });
+  na(plan.top - 1.2, () => { $('#zoef').innerHTML = `<div class="zdonker"></div><div class="zlijnen">${lijnen}</div>`; });
+  na(Math.max(0, plan.top - 0.9), () => zoefGeluid(ctx().currentTime, 0.9 + RAAK, 1.1));
+  na(plan.top, () => { const b = $('.standings li.first')?.getBoundingClientRect(); $('#zoef').style.setProperty('--y', `${b ? $('.standings ol').getBoundingClientRect().top + b.height / 2 : innerHeight / 3}px`); $('#zoef').insertAdjacentHTML('beforeend', '<div class="zkomeet"></div>'); });
+  na(plan.top + RAAK, () => {
+    const t = ctx().currentTime; crash(); dreun(t, 1.6, 1.6); noise(t, 0.5, 1, 'lowpass', 110);
+    [523, 659, 784, 1047].forEach((f, i) => toon(t + 0.1 + i * 0.11, f, 1.3, 0.24));
+    schud(2.6, 700);
+    $('#zoef').innerHTML = `<div class="zflits"></div><div class="zring"></div><div class="zring twee"></div><div class="snippers">${snippers}</div>`;
+  });
+  if (final) [1.1, 2, 3.1].forEach(x => na(plan.top + RAAK + x, () => { const t = ctx().currentTime; dreun(t, 0.9, 0.7); noise(t, 1.2, 0.3, 'highpass', 3000); }));
+  na(plan.top + 9, () => { $('#zoef').innerHTML = ''; });
 }
 
 /* ---------- muziek ---------- */
@@ -134,10 +170,11 @@ function absurd(tid, seed) {
 }
 
 function rankHtml(final) {
-  const r = ranking(pub.teams, pub.scores), n = r.length;
-  return `<div class="standings ${final ? 'final' : ''}">
+  const r = ranking(pub.teams, pub.scores), n = r.length, plan = rankPlan(n, final);
+  const klaar = lastPhase === (final ? 'final' : 'standings') && Date.now() > rankKlaar; // na de onthulling niet nog een keer laten invliegen
+  return `<div class="standings ${final ? 'final' : ''} ${klaar ? 'klaar' : ''}">
     <h1>${final ? 'De eindstand' : `Tussenstand na ronde ${pub.q?.round ?? ''}`}</h1>
-    <ol>${r.map((t, i) => `<li class="${i === 0 ? 'first' : i === n - 1 && n > 1 ? 'last' : ''}" style="animation-delay:${(n - 1 - i) * (final ? 2 : 1.1)}s">
+    <ol>${r.map((t, i) => `<li class="${i === 0 ? 'first' : i === n - 1 && n > 1 ? 'last' : ''}" style="--kant:${i % 2 ? -1 : 1};animation-delay:${klaar ? 0 : plan.op(i).toFixed(2)}s">
       <span class="pos">${i + 1}</span>${face(t.id, 'rank', i === 0 ? 'blij' : i === n - 1 && n > 1 ? 'boos' : i < n / 2 ? 'blij' : 'sip')}
       <span class="who"><b>${esc(teamName(t))}</b></span>
       ${final ? '' : `<span class="delta">+${fmtPts(t.round)}</span>`}<span class="pts">${fmtPts(t.total)}</span></li>`).join('')}</ol></div>`;
@@ -186,7 +223,10 @@ function view() {
   }
   if (ph === 'drum') return `<div class="drum"><div class="drums">🥁</div><h1>Tromgeroffel…</h1></div>`;
   if (ph === 'standings') return rankHtml(false);
-  if (ph === 'final') return rankHtml(true) + '<div class="fireworks"><i></i><i></i><i></i><i></i><i></i></div>';
+  if (ph === 'final') {
+    const wacht = lastPhase === 'final' && Date.now() > rankKlaar ? 0 : rankPlan(ranking(pub.teams, pub.scores).length, true).top + RAAK; // vuurwerk pas als de winnaar er staat
+    return rankHtml(true) + `<div class="fireworks">${[0, 0.5, 1, 1.4, 1.8].map(x => `<i style="animation-delay:${(wacht + x).toFixed(2)}s"></i>`).join('')}</div>`;
+  }
   return '';
 }
 
@@ -215,7 +255,7 @@ function render() {
   setHtml(stage, view()); setHtml(strip, stripHtml());
   if (ph !== lastPhase) {
     if (ph === 'drum') startDrum(); else if (lastPhase === 'drum') stopDrum();
-    if (ph === 'standings' || ph === 'final') rankSound(ph === 'final'); else { rankTimers.forEach(clearTimeout); rankTimers = []; }
+    if (ph === 'standings' || ph === 'final') rankSound(ph === 'final'); else stopStand();
     lastPhase = ph;
   }
   // foto bij de vraag: beeldvullend zolang de vraag open staat

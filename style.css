@@ -698,3 +698,26 @@ body:has(#eindvideo:not([hidden])) #stamp #klok { text-shadow: 0 0 .5vh #000, 0 
 @keyframes snipper { to { transform: translateY(110vh) rotate(900deg); } }
 @keyframes puntin { from { transform: scale(4); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes puntschud { 25% { transform: translateX(-1.5vw); } 75% { transform: translateX(1.5vw); } }
+
+/* ---------- onthulling van de stand: iedereen knalt binnen, de nummer 1 zoeft over het hele scherm ---------- */
+.standings li { animation: knal .55s cubic-bezier(.15, .9, .3, 1) both; }
+.standings li.first { position: relative; z-index: 3; animation: zoef .85s linear both, gloed 1.3s ease-in-out infinite alternate; }
+.standings.klaar { animation: none !important; }
+.standings.klaar li { animation: none; }
+.standings.klaar li.first { animation: gloed 1.3s ease-in-out infinite alternate; }
+@keyframes knal { 0% { opacity: 0; transform: translateX(calc(var(--kant) * -90vw)) skewX(calc(var(--kant) * -24deg)) scale(1.25); } 45% { opacity: 1; transform: translateX(calc(var(--kant) * 2.5vw)) skewX(calc(var(--kant) * 7deg)) scale(1.06); } 70% { transform: translateX(calc(var(--kant) * -.8vw)); } 100% { opacity: 1; transform: none; } }
+@keyframes zoef { 0% { opacity: 0; transform: translateX(-170vw) scale(2.4) skewX(-38deg); filter: blur(2vh); } 5% { opacity: 1; } 49% { transform: translateX(5vw) scale(1.4, 1.3) skewX(16deg); filter: blur(.5vh); } 64% { transform: translateX(-1.6vw) scale(.96, .94) skewX(-5deg); filter: none; } 80% { transform: translateX(.6vw) scale(1.03); filter: none; } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes gloed { from { box-shadow: 0 0 2vh #ffc83d55; border-color: #ffc83d; } to { box-shadow: 0 0 7vh 1vh #ffc83dcc; border-color: #fff; } }
+#zoef { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+#zoef > div { position: absolute; }
+#zoef .zdonker { inset: 0; background: radial-gradient(circle, transparent 20%, #000d 85%); animation: aan .8s both; opacity: 0; }
+#zoef .zlijnen { inset: 0; }
+#zoef .zlijnen i { position: absolute; left: 0; width: var(--w); height: .45vh; background: linear-gradient(90deg, transparent, #fff3c4); opacity: .8; transform: translateX(-100vw); animation: zlijn .42s linear var(--d) 3 both; }
+@keyframes zlijn { to { transform: translateX(130vw); } }
+#zoef .zkomeet { left: 0; top: calc(var(--y, 30vh) - 15vh); width: 120vw; height: 30vh; background: radial-gradient(ellipse at 88% 50%, #fff 0, #ffc83d 22%, #ff990055 48%, transparent 70%); filter: blur(1vh); animation: zkomeet .62s linear both; }
+@keyframes zkomeet { from { transform: translateX(-130vw); } to { transform: translateX(140vw); } }
+#zoef .zflits { inset: 0; background: #fff; animation: zflits .55s ease-out both; }
+@keyframes zflits { from { opacity: .9; } to { opacity: 0; } }
+#zoef .zring { left: 50%; top: var(--y, 30vh); width: 30vh; height: 30vh; margin: -15vh; border: 2vh solid #ffc83d; border-radius: 50%; animation: zring .9s ease-out both; }
+#zoef .zring.twee { border-color: #fff; animation-delay: .16s; }
+@keyframes zring { from { transform: scale(.1); opacity: 1; } to { transform: scale(9); opacity: 0; } }
