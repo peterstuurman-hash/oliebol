@@ -4,6 +4,7 @@ import { params, $, esc, createStore, setHtml, pick, hash, fmtPts, sortTeams, te
 const gid = params.get('g') || JSON.parse(localStorage.getItem('oliebol-sup') || 'null')?.gid;
 const stage = $('#stage'), strip = $('#strip'), player = $('#player');
 $('#glogo').innerHTML = OLIEBOL;
+if (params.get('logo') === '2027') $('#stamp img').src = 'logo-2027.svg'; // proef: 2027 in de letters van het logo
 const store = await createStore();
 let pub = {};
 const getoond = new Set(); // teams waarvan de kaart al in de lobby staat
