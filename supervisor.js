@@ -454,15 +454,17 @@ const jukeLijst = () => [
   ...Object.entries(st.sec.juke || {}).sort((a, b) => a[1].t - b[1].t).map(([id, j]) => ({ key: id, titel: j.titel, meta: 'YouTube' + (j.start || j.end ? ` · ${mmss(j.start || 0)} tot ${j.end ? mmss(j.end) : 'het einde'}` : ''), eigen: true, cmd: { soort: 'yt', id: j.video, start: j.start || 0, end: j.end || 0 } })),
   ...String(st.pub.eindinfo?.videos || '').split('|').filter(f => f && f !== st.pub.eind?.file).map(f => ({ key: 'f:' + f, titel: f.replace(/\.\w+$/, ''), meta: 'Video uit de map', cmd: { soort: 'mp4', file: f } })),
 ];
+// een clip of fragment starten zet karaoke uit
+const kUit = () => { if (st.pub.karaoke?.on) store.update(`${P}/karaoke`, { on: false }); };
 const jukeAan = () => st.pub.juke?.cmd === 'play';
 function jukeHtml() {
   const j = st.pub.juke, l = jukeLijst();
   return `<section class="card"><h2>Jukebox</h2>
       ${j?.fout ? `<p class="devstate warn">${esc(j.fout)}</p>` : ''}
-      ${l.length ? l.map(x => { const nu = jukeAan() && j.key === x.key; return `<div class="ronde juke ${nu ? 'nu' : ''}"><span><b>${esc(x.titel)}</b><small>${nu ? 'Speelt nu' : esc(x.meta)}</small></span>
+      ${l.length ? l.map(x => { const nu = jukeAan() && j.key === x.key; return `<div class="ronde juke ${nu ? (j.fout ? 'nu mis' : 'nu') : ''}"><span><b>${esc(x.titel)}</b><small>${nu ? (j.fout ? 'Speelt niet' : 'Speelt nu') : esc(x.meta)}</small></span>
         ${x.eigen ? `<button class="ghost" data-act="jukeweg" data-k="${esc(x.key)}" aria-label="Verwijder ${esc(x.titel)}">✕</button>` : ''}
-        <button class="go" data-act="jukespeel" data-k="${esc(x.key)}">▶ Speel</button></div>`; }).join('') : '<p class="hint">Nog geen clips. Plak hieronder een YouTube-link, of zet mp4\'s in de map op het scherm.</p>'}</section>
-    ${jukeAan() ? '<button class="big stop" data-act="jukestop">■ Stop clip</button>' : ''}
+        ${nu ? '<button class="jstop" data-act="jukestop">■ Stop</button>' : `<button class="go" data-act="jukespeel" data-k="${esc(x.key)}">▶ Start</button>`}</div>`; }).join('') : '<p class="hint">Nog geen clips. Plak hieronder een YouTube-link, of zet mp4\'s in de map op het scherm.</p>'}</section>
+    <button class="big stop jukestop" data-act="jukestop">■ Stop jukebox</button>
     <section class="card"><h2>Clip toevoegen</h2>
       <input id="jlink" placeholder="YouTube-link" inputmode="url" autocomplete="off">
       <input id="jtitel" placeholder="Titel (mag leeg)" autocomplete="off">
@@ -641,7 +643,7 @@ const acts = {
     const over = { ...st.sec.extra }; delete over[d.id];
     store.update('', { [`${S}/extra/${d.id}`]: null, [`${P}/scores`]: puntenNu(over) });
   },
-  jukespeel(d) { const x = jukeLijst().find(x => x.key === d.k); if (x) store.set(`${P}/juke`, { cmd: 'play', key: x.key, ...x.cmd, n: Date.now() }); },
+  jukespeel(d) { const x = jukeLijst().find(x => x.key === d.k); if (x) kUit(), store.set(`${P}/juke`, { cmd: 'play', key: x.key, ...x.cmd, n: Date.now() }); },
   jukestop() { store.set(`${P}/juke`, { cmd: 'stop', n: Date.now() }); },
   jukeweg(d) { const j = st.sec.juke?.[d.k]; if (j && confirm(`"${j.titel}" uit de jukebox halen?`)) store.set(`${S}/juke/${d.k}`, null); },
   async jukeerbij() {
@@ -704,10 +706,10 @@ const acts = {
     acts.show(null, q);
   },
   // tijdens de vraag het fragment; na STOP het fragment na de vraag (met het antwoord), dat doorloopt tot de volgende vraag
-  play(d, frag) { const q = st.sec.questions[st.pub.q.id], m = musicCmd(q, st.pub.state?.phase !== 'question' && !frag ? 'na' : 'frag'); if (m) store.set(`${P}/music`, m); else toast('Geen fragment ingesteld'); },
+  play(d, frag) { kUit(); const q = st.sec.questions[st.pub.q.id], m = musicCmd(q, st.pub.state?.phase !== 'question' && !frag ? 'na' : 'frag'); if (m) store.set(`${P}/music`, m); else toast('Geen fragment ingesteld'); },
   fragment() { acts.play(null, true); },
   // alles wat bij de vraag hoort tegelijk op het scherm: muziek of video, en de foto
-  fragaan() { const q = st.sec.questions[st.pub.q.id]; store.update(P, { music: musicCmd(q, 'frag') || stopMusic(), 'q/fotoAan': q.photo || q.photoFile ? true : null }); },
+  fragaan() { kUit(); const q = st.sec.questions[st.pub.q.id]; store.update(P, { music: musicCmd(q, 'frag') || stopMusic(), 'q/fotoAan': q.photo || q.photoFile ? true : null }); },
   fraguit() { store.update(P, { music: stopMusic(), 'q/fotoAan': null }); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },

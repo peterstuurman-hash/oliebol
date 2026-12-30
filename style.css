@@ -682,6 +682,8 @@ body.screen #stamp img { width: 15.2vh; height: 4.07vh; margin: 3.4vh -.1vh 2.03
 .ronde button { min-height: 48px; min-width: 48px; flex: none; }
 .ronde.juke > span { opacity: 1; display: grid; }
 .ronde.juke small { opacity: .7; }
+.ronde.juke.nu.mis small { color: var(--red); }
+.ronde.juke .jstop { background: var(--red); color: #fff; }
 .ronde.juke.nu small { opacity: 1; color: #3ddc97; font-weight: 900; }
 .keuze { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .keuze.vast { grid-template-columns: repeat(5, 1fr); }

@@ -345,8 +345,10 @@ async function showYt(m, klaar) {
 }
 function startJuke(m) {
   const fout = $('#gate') ? 'Het scherm is nog niet gestart. Klik daar op Start het scherm.' : !ev.hidden ? 'De aftelvideo loopt.' : m.soort === 'mp4' && !videos.has(m.file) ? `${m.file} staat niet in de map op het scherm. Kies daar de map opnieuw.` : '';
-  if (fout) { stopShow(); return jukeKlaar(m.n, fout); }
+  // alleen melden, niet op gestopt zetten: een ander scherm kan de clip wel spelen, en dan moet Stop blijven werken
+  if (fout) { stopShow(); return store.update(`pub/${gid}/juke`, { fout }); }
   const beurt = openShow(); nuJuke = m.n;
+  straks(1500, () => { if (nuJuke === m.n && pub.juke?.n === m.n && pub.juke.fout) store.update(`pub/${gid}/juke`, { fout: null }); }); // dit scherm speelt wel
   if (m.soort === 'yt') return showYt(m, f => stopShow(f));
   const v = document.createElement('video'); v.playsInline = true; v.src = videos.get(m.file);
   v.onended = () => { if (beurt === sBeurt) stopShow(); };
