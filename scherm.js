@@ -277,15 +277,15 @@ document.addEventListener('click', e => { if (!kBezig && !e.target.closest('#kki
 let kBezig = false;
 
 // ---------- jukebox en straf-/extra punten: een laag over alles heen; daarna staat er weer wat er stond ----------
-const STRAF = { id: 'KH0xYhqnxrQ', start: 7, end: 20 }; // de VAR-video bij strafpunten
-let sBeurt = 0, sYt = null, sTick = null, sWacht = [], nuJuke = 0, sEerst = true, lastJuke = 0, lastEffect = 0, lastState = 0;
+const STRAF = { id: 'KH0xYhqnxrQ', start: 7, end: 20 }; // de VAR-video zodra de supervisor straf- en extra punten opent
+let sBeurt = 0, sYt = null, sTick = null, sWacht = [], nuJuke = 0, sEerst = true, lastJuke = 0, lastEffect = 0, lastState = 0, lastJury = 0, jury = null;
 // het scherm meldt dat de clip klaar is, met hetzelfde nummer: een nieuwere opdracht blijft zo staan
 const jukeKlaar = (n, fout) => { if (pub.juke?.n === n && pub.juke.cmd === 'play') store.update(`pub/${gid}/juke`, { cmd: 'stop', fout: fout || null }); };
 function stopShow(fout) {
   sBeurt++; clearInterval(sTick); sTick = null; sWacht.forEach(clearTimeout); sWacht = [];
   try { sYt?.destroy(); } catch {} sYt = null;
   const v = $('#show video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
-  $('#show').hidden = true; $('#show').innerHTML = '';
+  jury = null; $('#show').hidden = true; $('#show').innerHTML = '';
   if (nuJuke) { const n = nuJuke; nuJuke = 0; jukeKlaar(n, fout); }
 }
 function openShow() { stopShow(); stopVideo(); player.pause(); clip = null; $('#show').hidden = false; return sBeurt; }
@@ -313,8 +313,9 @@ function startJuke(m) {
   v.onerror = () => { if (beurt === sBeurt) stopShow(`${m.file} kan niet worden afgespeeld.`); };
   $('#show').append(v); v.play().catch(() => { if (beurt === sBeurt) stopShow('De browser blokkeert de video. Klik één keer op het scherm.'); });
 }
+const videoWeg = () => { clearInterval(sTick); sTick = null; sWacht.forEach(clearTimeout); sWacht = []; try { sYt?.destroy(); } catch {} sYt = null; };
 function puntKaart(x) {
-  clearInterval(sTick); sTick = null; sWacht.forEach(clearTimeout); sWacht = []; try { sYt?.destroy(); } catch {} sYt = null;
+  videoWeg(); jury = null;
   const t = { id: x.tid, ...pub.teams?.[x.tid] }, straf = x.pts < 0, beurt = sBeurt, foto = photoOf(x.tid, 'punten', straf ? 'sip' : 'blij');
   const snippers = straf ? '' : Array.from({ length: 70 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 14) * 0.13}s;--v:${2.4 + (i % 5) * 0.4}s;--k:${['#ffc83d', '#3ddc97', '#ff4d8d', '#fff', '#5bb8ff'][i % 5]}"></i>`).join('');
   $('#show').innerHTML = `<div class="puntkaart ${straf ? 'straf' : 'extra'}">${snippers ? `<div class="snippers">${snippers}</div>` : ''}
@@ -324,18 +325,29 @@ function puntKaart(x) {
   else { [392, 523, 659, 784].forEach((f, i) => toon(c + i * 0.13, f, i === 3 ? 1.2 : 0.3, 0.3)); crash(); }
   straks(7000, () => { if (beurt === sBeurt) stopShow(); });
 }
+// de supervisor opent straf- en extra punten: de video loopt terwijl hij het team en de punten kiest
+function startJury() {
+  if ($('#gate') || !ev.hidden) return;
+  const beurt = openShow(), mij = jury = { klaar: false, punt: null };
+  const klaar = () => {
+    if (beurt !== sBeurt || jury !== mij || mij.klaar) return; mij.klaar = true;
+    if (mij.punt) return puntKaart(mij.punt);
+    videoWeg(); $('#show').innerHTML = '<div class="puntkaart jury"><h1>De jury beslist…</h1></div>';
+  };
+  showYt(STRAF, klaar); straks(35000, klaar); // lukt de video niet of duurt een reclame te lang, dan gaat het toch verder
+}
 function startEffect(x) {
   if ($('#gate') || !ev.hidden || !pub.teams?.[x.tid]) return;
-  openShow();
-  if (x.pts >= 0) return puntKaart(x);
-  const beurt = sBeurt; let geweest = false; const kaart = () => { if (beurt === sBeurt && !geweest) { geweest = true; puntKaart(x); } };
-  showYt(STRAF, kaart); straks(35000, kaart); // lukt de video niet of duurt een reclame te lang, dan komt de kaart toch
+  if (jury && !jury.klaar) { jury.punt = x; return; } // eerst de video uit, dan de kaart
+  if (!jury) openShow();
+  puntKaart(x);
 }
 function showTik() {
-  const j = pub.juke?.n || 0, x = pub.effect?.n || 0, s = pub.state?.n || 0;
-  if (sEerst) { sEerst = false; lastJuke = j; lastEffect = x; lastState = s; return; } // na verversen niets opnieuw afspelen
+  const j = pub.juke?.n || 0, x = pub.effect?.n || 0, s = pub.state?.n || 0, y = pub.jury?.n || 0;
+  if (sEerst) { sEerst = false; lastJuke = j; lastEffect = x; lastState = s; lastJury = y; return; } // na verversen niets opnieuw afspelen
   if (s !== lastState) { lastState = s; if (!$('#show').hidden) stopShow(); }
   if (j !== lastJuke) { lastJuke = j; if (pub.juke?.cmd === 'play') startJuke(pub.juke); else if (nuJuke) stopShow(); }
+  if (y !== lastJury) { lastJury = y; if (pub.jury?.open) startJury(); else if (jury && x === lastEffect) stopShow(); }
   if (x !== lastEffect) { lastEffect = x; if (pub.effect) startEffect(pub.effect); }
 }
 

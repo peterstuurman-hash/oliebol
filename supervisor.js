@@ -405,16 +405,21 @@ function viewHtml(q) {
 
 // alles wat je tijdens het spel zelden nodig hebt staat in het menu
 const plusMin = n => (n > 0 ? '+' : '−') + fmtPts(Math.abs(n));
+// open zolang er niets anders op het scherm is gezet
+const juryOpen = () => !!st.pub.jury?.open && st.pub.jury.n > Math.max(st.pub.state?.n || 0, st.pub.juke?.n || 0);
 function standHtml() {
   const vraagLoopt = st.pub.state?.phase === 'question', gekozen = st.pub.teams?.[st.puntTeam] ? st.puntTeam : '', n = st.puntAantal || 1;
   const lijst = Object.entries(st.sec.extra || {}).sort((a, b) => b[1].t - a[1].t);
   return `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(st.pub.teams, st.pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>
     <section class="card"><h2>Straf- en extra punten</h2>
       ${vraagLoopt ? '<p class="devstate warn">Er loopt een vraag. Punten geven kan na STOP.</p>' : ''}
+      ${!juryOpen() ? `<button class="big go" data-act="juryopen" ${vraagLoopt ? 'disabled' : ''}>Open straf- en extra punten</button>
+      <p class="hint">De video start meteen op het grote scherm. Intussen kies jij het team en de punten.</p>` : `<p class="hint">De video staat op het grote scherm. De punten verschijnen als hij klaar is.</p>
       <div class="keuze">${teams().map(t => `<button class="${t.id === gekozen ? 'go' : ''}" data-act="puntteam" data-tid="${t.id}">${esc(teamName(t))}</button>`).join('')}</div>
       <div class="keuze vast">${[1, 2, 3, 5, 10].map(x => `<button class="${x === n ? 'go' : ''}" data-act="puntaantal" data-n="${x}">${x}</button>`).join('')}</div>
-      <div class="keuze twee"><button class="straf" data-act="punten" data-soort="straf" ${gekozen && !vraagLoopt ? '' : 'disabled'}>Strafpunten −${n}</button><button class="extra" data-act="punten" data-soort="extra" ${gekozen && !vraagLoopt ? '' : 'disabled'}>Extra punten +${n}</button></div>
-      ${gekozen ? '' : '<p class="hint">Kies eerst een team.</p>'}</section>
+      <div class="keuze twee"><button class="straf" data-act="punten" data-soort="straf" ${gekozen ? '' : 'disabled'}>Strafpunten −${n}</button><button class="extra" data-act="punten" data-soort="extra" ${gekozen ? '' : 'disabled'}>Extra punten +${n}</button></div>
+      ${gekozen ? '' : '<p class="hint">Kies eerst een team.</p>'}
+      <button class="ghost wide" data-act="jurydicht">Sluiten zonder punten</button>`}</section>
     ${lijst.length ? `<section class="card"><h2>Gegeven</h2>${lijst.map(([id, x]) => `<div class="ronde"><b>${plusMin(x.pts)}</b><span>${esc(teamName(st.pub.teams?.[x.tid]))} · ${new Date(x.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span><button class="ghost" data-act="puntweg" data-id="${id}">Ongedaan maken</button></div>`).join('')}</section>` : ''}`;
 }
 // jukebox: YouTube-links uit de eigen lijst en de mp4's uit de map op het scherm
@@ -502,7 +507,8 @@ function menuHtml() {
   return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('eind', '🎬 Aftelvideo')}
     ${st.pub.meta?.started ? '<button class="menuback" data-act="restart">↺ Start spel opnieuw</button>' : ''}
     ${terug ? '<button data-act="back" class="menuback">↩ Eén stap terug</button>' : ''}
-    ${!st.pub.meta?.started && teams().length && questions().length ? '<button data-act="forcestart" class="menuback">Noodstart zonder foto\'s</button>' : ''}`;
+    ${!st.pub.meta?.started && teams().length && questions().length ? '<button data-act="forcestart" class="menuback">Noodstart zonder foto\'s</button>' : ''}
+    <p class="hint">versie ${new URL(import.meta.url).searchParams.get('v') || 'onbekend'}</p>`;
 }
 
 let pending = false;
@@ -584,12 +590,14 @@ const acts = {
   },
   puntteam(d) { st.puntTeam = d.tid; render(); },
   puntaantal(d) { st.puntAantal = +d.n; render(); },
+  juryopen() { if (st.pub.state?.phase === 'question') return; st.puntTeam = ''; st.puntAantal = 1; store.set(`${P}/jury`, { open: true, n: Date.now() }); },
+  jurydicht() { store.set(`${P}/jury`, { open: false, n: Date.now() }); },
   // straf- of extra punten: telt meteen mee en geeft een effect op het scherm
   punten(d) {
     const tid = st.puntTeam; if (!st.pub.teams?.[tid] || st.pub.state?.phase === 'question') return;
     const n = Date.now(), pts = (d.soort === 'straf' ? -1 : 1) * (st.puntAantal || 1), nieuw = { tid, pts, t: n }, id = rid(8);
     st.puntTeam = ''; st.puntAantal = 1;
-    store.update('', { [`${S}/extra/${id}`]: nieuw, [`${P}/scores`]: puntenNu({ ...st.sec.extra, [id]: nieuw }), [`${P}/effect`]: { soort: d.soort, tid, pts, n } });
+    store.update('', { [`${S}/extra/${id}`]: nieuw, [`${P}/scores`]: puntenNu({ ...st.sec.extra, [id]: nieuw }), [`${P}/effect`]: { soort: d.soort, tid, pts, n }, [`${P}/jury`]: { open: false, n } });
     toast(`${teamName(st.pub.teams[tid])}: ${plusMin(pts)}`);
   },
   puntweg(d) {
@@ -620,7 +628,7 @@ const acts = {
   kcontrast(d) { store.update(`${P}/karaoke`, { contrast: Math.min(8, Math.max(1, (st.pub.karaoke?.contrast || 3) + +d.d)) }); },
   async restart() {
     if (!confirm('Spel opnieuw starten? Alle antwoorden, punten, straf- en extra punten worden gewist. Teams, foto\'s, vragen en de jukebox blijven staan.')) return;
-    for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown', 'karaoke', 'effect', 'juke']) await store.set(`${P}/${k}`, null);
+    for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown', 'karaoke', 'effect', 'jury', 'juke']) await store.set(`${P}/${k}`, null);
     for (const k of ['judg', 'done', 'hold', 'extra']) await store.set(`${S}/${k}`, null);
     await store.set(`${P}/music`, stopMusic());
     await store.set(`${P}/state`, { phase: 'lobby', n: Date.now() });
