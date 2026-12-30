@@ -405,7 +405,7 @@ function karaokeHtml() {
     <p class="hint">Het scherm toont een venster van de schermlaptop in een kader, bijvoorbeeld Spotify met de songtekst. Het geluid komt gewoon uit Spotify.</p></section>
     <button class="big go" data-act="karaoke" data-on="1">🎤 Start karaoke</button>`;
   return `<section class="card center"><h2>Karaoke staat aan</h2>
-    <p class="hint">Klik op de schermlaptop één keer op de knop in beeld en kies het venster van Spotify.</p>
+    <p class="hint">Het venster kiezen hoeft maar één keer, op de schermlaptop. Daarna kun je wisselen tussen kwis en karaoke.</p>
     <p class="qmeta">Uitsnede: ${Math.round(z * 100)}%</p>
     <div class="row"><button data-act="kzoom" data-d="-0.1">− Kleiner</button><button data-act="kzoom" data-d="0.1">+ Groter</button></div>
     <div class="row"><button data-act="kschuif" data-x="5">←</button><button data-act="kschuif" data-y="5">↑</button><button data-act="kschuif" data-y="-5">↓</button><button data-act="kschuif" data-x="-5">→</button></div>

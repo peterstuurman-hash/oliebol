@@ -214,12 +214,13 @@ async function kiesVenster() {
 function karaoke() {
   const k = pub.karaoke, el = $('#karaoke'), aan = !!k?.on;
   el.hidden = !aan; document.body.classList.toggle('kar', aan);
-  if (!aan) { if (kStream) { kStream.getTracks().forEach(t => t.stop()); kStream = null; $('#kvideo').srcObject = null; } return; }
+  if (!aan) return; // het gekozen venster blijft gekoppeld, zodat je kunt wisselen tussen kwis en karaoke
   $('#kkies').hidden = !!kStream; $('#kvideo').hidden = !kStream;
   $('#kvideo').style.transform = `translate(${k.x || 0}%, ${k.y || 0}%) scale(${k.zoom || 1})`;
   $('#kvideo').style.filter = k.kleur ? '' : `grayscale(1) contrast(${k.contrast || 3})`;
 }
 $('#kkies').addEventListener('click', kiesVenster);
+$('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Karaokevenster gekozen ✓' : '🎤 Kies alvast het karaokevenster'; });
 
 store.on(`pub/${gid}`,
  v => { pub = v || {}; render(); });
