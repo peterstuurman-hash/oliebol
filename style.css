@@ -634,18 +634,20 @@ body.kar #stamp { z-index: 7; }
 /* na het kieslijstje staat het scherm niet meer beeldvullend: een klik zet het terug */
 #kvol { position: fixed; inset: 0; z-index: 40; width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #000d; color: #fff; font-family: var(--display); font-size: 5vh; text-transform: uppercase; cursor: pointer; }
 #kvol[hidden] { display: none; }
-/* zwart beeld: alleen het logo met de klok, midden in beeld */
+/* zwart beeld: alles zwart, alleen logo, fles en klok op hun gewone plek rechtsboven */
 #zwart { position: fixed; inset: 0; z-index: 6; background: #000; }
 #zwart[hidden] { display: none; }
 body.zwartbeeld #strip, body.zwartbeeld #video, body.zwartbeeld .fotogroot { visibility: hidden; }
-body.zwartbeeld #stamp { z-index: 7; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: fit-content; height: fit-content; }
-body.zwartbeeld #stamp img { height: 46vh; margin: -9vh -5vh -10vh; }
-body.zwartbeeld #stamp #klok { font-size: 9vh; }
-body.zwartbeeld #fles { display: none; }
-/* laatste kwartier voor middernacht: de aftelklok groot in beeld */
+body.zwartbeeld #stamp { z-index: 7; }
+/* laatste half uur voor middernacht: de aftelklok groot in beeld */
 body.laatste #stamp { z-index: 8; }
-body.laatste #stamp #klok { position: fixed; left: 0; right: 0; top: 2.5vh; bottom: auto; margin: 0 auto; width: fit-content; font-size: 12vh; border: 0; padding: 0; text-shadow: 0 0 2vh #000, 0 0 4vh #000; }
-body.laatste.zwartbeeld #stamp #klok { position: static; font-size: 24vh; padding-top: 3vh; }
+body.laatste:not(.zwartbeeld) #stamp #klok { position: fixed; left: 0; right: 0; top: 2.5vh; bottom: auto; margin: 0 auto; width: fit-content; font-size: 12vh; border: 0; padding: 0; text-shadow: 0 0 2vh #000, 0 0 4vh #000; }
+/* bij zwart beeld groeit het hele groepje (logo, fles en klok) en staat het midden in beeld */
+body.laatste.zwartbeeld #stamp { left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: fit-content; height: fit-content; scale: 4; translate: 20vh 0; }
+/* aftelvideo: alleen de klok, groot boven in beeld over de video heen */
+body:has(#eindvideo:not([hidden])) #stamp { z-index: 31; scale: none; translate: none; }
+body:has(#eindvideo:not([hidden])) #stamp > :not(#klok) { visibility: hidden; }
+body:has(#eindvideo:not([hidden])) #stamp #klok { position: fixed; left: 0; right: 0; top: 2.5vh; bottom: auto; margin: 0 auto; width: fit-content; font-size: 12vh; border: 0; padding: 0; text-shadow: 0 0 2vh #000, 0 0 4vh #000; }
 /* supervisor: keuze wat er op het scherm staat */
 .menukop { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
 #menu .beeldrij { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
