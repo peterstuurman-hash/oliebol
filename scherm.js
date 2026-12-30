@@ -243,12 +243,25 @@ function karaoke() {
   const net = aan && !kAan; kAan = aan;
   if (!aan) return; // het gekozen venster blijft gekoppeld, zodat je kunt wisselen tussen kwis en karaoke
   // een verborgen video staat stil: koppel het beeld opnieuw zodra karaoke weer aan gaat
-  if (kStream && (net || $('#kvideo').paused)) { const v = $('#kvideo'); if (net) { v.srcObject = null; v.srcObject = kStream; } v.play().catch(() => {}); }
+  if (kStream && $('#kvideo').paused) $('#kvideo').play().catch(() => {});
   $('#kkies').hidden = !!kStream; $('#kvideo').hidden = !kStream;
   $('#kvideo').style.transform = `translate(${k.x || 0}%, ${k.y || 0}%) scale(${k.zoom || 1})`;
   $('#kvideo').style.filter = k.kleur ? '' : `grayscale(1) contrast(${k.contrast || 3})`;
 }
 $('#kkies').addEventListener('click', kiesVenster);
+// waakhond: loopt het karaokebeeld niet meer terwijl het venster nog gekoppeld is, koppel het dan vanzelf opnieuw
+let kFrame = Date.now();
+const kTel = () => { kFrame = Date.now(); $('#kvideo').requestVideoFrameCallback?.(kTel); };
+$('#kvideo').requestVideoFrameCallback?.(kTel);
+setInterval(() => {
+  const v = $('#kvideo'); if (!kStream) return;
+  const tr = kStream.getVideoTracks()[0];
+  if (!tr || tr.readyState === 'ended') { kStream = null; karaoke(); return; } // delen gestopt: de kiesknop komt terug
+  if (!v.srcObject) v.srcObject = kStream;
+  if (v.paused) v.play().catch(() => {});
+  if (Date.now() - kFrame > 12000) { kFrame = Date.now(); v.srcObject = new MediaStream([tr]); v.play().catch(() => {}); $('#kvideo').requestVideoFrameCallback?.(kTel); }
+}, 1000);
+
 $('#kvol').addEventListener('click', () => { $('#kvol').hidden = true; });
 document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) $('#kvol').hidden = true; else if (kStream && !$('#gate')) $('#kvol').hidden = false; });
 $('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Karaokevenster gekozen ✓' : '🎤 Kies alvast het karaokevenster'; });
