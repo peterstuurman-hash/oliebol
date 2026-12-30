@@ -59,7 +59,9 @@ function verdict(q, tid, part) {
   return String(answerOf(q.id, tid)[part] ?? '').trim() ? undefined : false;
 }
 const partsOf = q => q.textB ? ['a', 'b'] : ['a'];
-const allJudged = q => teams().every(t => partsOf(q).every(p => verdict(q, t.id, p) !== undefined));
+// wat er geldt: jouw keuze, en anders het voorstel. Bij twijfel (bijna goed) blijft het open tot jij kiest.
+const oordeel = (q, tid, p) => { const v = verdict(q, tid, p); if (v !== undefined) return v; const s = suggestion(q, tid, p); return s === 'bijna' ? undefined : s === 'goed'; };
+const allJudged = q => teams().every(t => partsOf(q).every(p => oordeel(q, t.id, p) !== undefined));
 const pointsFor = (q, tid) => (verdict(q, tid, 'a') ? +q.points || 0 : 0) + (q.textB && verdict(q, tid, 'b') ? +q.pointsB || 0 : 0);
 
 // extra: straf- en extra punten van de jury ({ tid, pts, t }), tellen mee in het totaal
@@ -320,18 +322,17 @@ function musicHtml(q) {
     ${q.music || q.video ? `<label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
     <label>eind <input type="number" min="0" step="1" data-q="end" value="${q.end || ''}" placeholder="–"></label>
     <label><input type="checkbox" data-q="loop" ${q.loop ? 'checked' : ''}> loop</label>
-    ${q.video ? `<label><input type="checkbox" data-e="geluid" data-id="${q.id}" ${q.mute ? '' : 'checked'}> Geluid aan</label><label><input type="checkbox" data-e="beeld" data-id="${q.id}" ${soundOnly(q) ? '' : 'checked'}> Beeld tonen</label>` : ''}
-    <button data-act="play">▶ Speel op scherm</button><button data-act="stopmusic">■ Stop</button>` : ''}
+    ${q.video ? `<label><input type="checkbox" data-e="geluid" data-id="${q.id}" ${q.mute ? '' : 'checked'}> Geluid aan</label><label><input type="checkbox" data-e="beeld" data-id="${q.id}" ${soundOnly(q) ? '' : 'checked'}> Beeld tonen</label>` : ''}` : ''}
     ${q.spotify ? `<a class="btn" target="_blank" rel="noopener" href="${esc(q.spotify)}">Open in Spotify (speelt op dit toestel)</a>` : ''}</div>`;
 }
 
 function judgeHtml(q) {
   return teams().map(t => `<div class="jrow"><div class="jteam">${esc(teamName(t))}</div>
     ${partsOf(q).map(p => {
-      const given = String(answerOf(q.id, t.id)[p] ?? '').trim(), v = verdict(q, t.id, p), sug = suggestion(q, t.id, p);
+      const given = String(answerOf(q.id, t.id)[p] ?? '').trim(), v = oordeel(q, t.id, p);
       return `<div class="jpart">${q.textB ? `<span class="ab">${p.toUpperCase()}</span>` : ''}
         <span class="ans ${given ? '' : 'empty'}">${given ? esc(given) : 'leeg'}</span>
-        <span class="tag ${sug}">${sug === 'bijna' ? 'bijna goed' : sug}</span>
+        ${v === undefined ? '<span class="tag bijna">bijna goed?</span>' : ''}
         <span class="jbtn"><button class="ok ${v === true ? 'on' : ''}" data-act="judge" data-tid="${t.id}" data-p="${p}" data-v="1">✓</button><button class="no ${v === false ? 'on' : ''}" data-act="judge" data-tid="${t.id}" data-p="${p}" data-v="0">✗</button></span>
       </div>`;
     }).join('')}</div>`).join('');
@@ -358,29 +359,41 @@ function gameHtml() {
   const nextBtn = !next || (firstOfRound && !roundShown) ? '' : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn || rondesHtml(next, roundShown);
-  const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Stop</button></div>` : '';
-  const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Stop</button></div>` : '';
-  const meer = q => `<button class="ghost meerknop" data-act="meer">${st.meer ? 'Minder' : 'Meer'}</button>${st.meer ? `<div class="meer">
+  const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Muziek uit</button></div>` : '';
+  const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Muziek uit</button></div>` : '';
+  // alles om de vraag in te stellen zit dicht, onderaan; bij de volgende vraag staat het vanzelf weer dicht
+  const instellen = q => `<button class="ghost wide meerknop" data-act="meer">${st.meer === q.id ? '▴ Sluiten' : '▾ Antwoord en instellingen'}</button>${st.meer === q.id ? `<section class="card meer">
+      ${antw(q)}
       ${toonVink(q)}
       <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${q.points}"></label>
-      ${musicHtml(q)}</div>` : ''}`;
-  const antw = q => `<p class="qans">${esc(q.answer.replaceAll('|', ' / '))}</p>`;
+      ${musicHtml(q)}
+      <div class="row"><label class="btn">▣ ${q.photo || q.photoFile ? 'Andere foto' : 'Kies foto'}<input type="file" accept="image/*" data-e="photo" data-id="${q.id}" hidden></label>${q.photo || q.photoFile ? `<button class="ghost danger" data-act="delqphoto" data-q="${q.id}">Foto weghalen</button>` : ''}</div>${blader}</section>` : ''}`;
+  const antw = q => `<p class="qans">${esc(q.answer.replaceAll('|', ' / '))}${q.textB ? ' · B: ' + esc(String(q.answerB || '').replaceAll('|', ' / ')) : ''}</p>${q.note ? `<p class="qnote">${esc(q.note)}</p>` : ''}`;
   const puntenKnop = '<button class="ghost wide" data-act="juryopen">± Straf- of extra punten</button>';
   const blader = seenQs().some(q => q.id !== cur?.id || phase === 'lobby' || phase === 'round') ? '<button class="ghost wide" data-act="view">◀ Terugbladeren</button>' : '';
 
   if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (next ? nextBtn : '<section class="card center"><h2>Afgelopen</h2></section>') + rondesHtml(next, roundShown) + (phase === 'standings' ? puntenKnop : '') + blader + '<button class="ghost danger wide" data-act="restart">↺ Start spel opnieuw</button>';
   if (phase === 'question') return `<section class="card qbox">
-      <p class="qtext">${esc(cur.text)}</p>${antw(cur)}${cur.note ? `<p class="qnote">${esc(cur.note)}</p>` : ''}${speel(cur)}${meer(cur)}</section>
-    <section class="card binnen">${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live ${a.sent ? 'sent' : ''}"><span>${esc(teamName(t))}</span><i>${esc(a.a || '')}</i><b>${a.sent ? '✓' : ''}</b></div>`; }).join('')}</section>
-    <button class="big stop" data-act="stop">STOP</button>${blader}`;
-  if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${speelNa(cur)}${judgeHtml(cur)}
-      <button class="wide" data-act="auto">Neem voorstellen over</button></section>
-      <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>Toon antwoord</button>${blader}`; }
+      <p class="qtext">${esc(cur.text)}</p>${cur.textB ? `<p class="qtext sub">B: ${esc(cur.textB)}</p>` : ''}${speel(cur)}</section>
+    <section class="card binnen" id="binnen"></section>
+    <button class="big stop" data-act="stop">STOP</button>${instellen(cur)}`;
+  if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${speelNa(cur)}${judgeHtml(cur)}</section>
+      <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>${ready ? 'Toon antwoord' : 'Kies eerst ✓ of ✗'}</button>${blader}`; }
   if (phase === 'answer') return `${heeftNa(cur) ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${puntenKnop}${blader}`;
   if (phase === 'wrong') return (heeftNa(cur) ? `<section class="card">${speelNa(cur)}</section>` : '') + after + puntenKnop + blader;
   if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
   return `<section class="card center"><h2>Afgelopen</h2></section><button class="big go" data-act="restart">↺ Start spel opnieuw</button>`;
 }
+
+// live wat de teams intypen; apart van de rest, zodat STOP en de keuzevensters niet verspringen terwijl er getypt wordt
+function binnenHtml() {
+  const q = st.pub.q, l = teams().map(t => ({ t, a: answerOf(q.id, t.id) })), n = l.filter(x => x.a.sent).length;
+  return `<p class="teller ${n === l.length ? 'klaar' : ''}">${n === l.length ? 'Iedereen is klaar' : `${n} van ${l.length} klaar`}</p>` + l.map(({ t, a }) => {
+    const tekst = [a.a, a.b].filter(Boolean).join(' / ');
+    return `<div class="live ${a.sent ? 'sent' : ''}"><span>${esc(teamName(t))}</span><b>${a.sent ? '✓ klaar' : tekst ? 'typt…' : ''}</b><i>${tekst ? esc(tekst) : '–'}</i></div>`;
+  }).join('');
+}
+const vulBinnen = () => { const el = $('#binnen'); if (el && st.pub.q) setHtml(el, binnenHtml()); };
 
 // een knop per ronde, om zelf te kiezen welke ronde begint
 function rondesHtml(next, roundShown) {
@@ -517,12 +530,12 @@ let pending = false;
 function render() {
   setHtml($('#balk'), balkHtml());
   const a = document.activeElement;
-  if (a && app.contains(a) && a.matches('input:not([type=file]):not([type=checkbox])')) { pending = true; return; }
+  if (a && app.contains(a) && a.matches('input:not([type=file]):not([type=checkbox])')) { pending = true; vulBinnen(); return; }
   pending = false;
   $('#status').textContent = statusText();
   setHtml($('#menu'), menuHtml()); $('#menu').hidden = !st.menu;
   const y = scrollY;
-  setHtml(app, pageHtml());
+  setHtml(app, pageHtml()); vulBinnen();
   scrollTo(0, y);
 }
 app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50));
@@ -565,10 +578,10 @@ const acts = {
     await store.update(`${S}/questions`, { ...renum(q.round, id), [`${id}/round`]: round, [`${id}/nr`]: questions().filter(x => x.round === round).length + 1 });
     toast(`Verplaatst naar ronde ${round}`);
   },
-  delqphoto(d) { store.update(`${S}/questions/${d.q}`, { photo: null, photoFile: null }); },
+  delqphoto(d) { const up = { [`${S}/questions/${d.q}/photo`]: null, [`${S}/questions/${d.q}/photoFile`]: null }; if (st.pub.q?.id === d.q) { up[`${P}/q/photo`] = null; up[`${P}/q/photoFile`] = null; } store.update('', up); },
   test(d) { const q = st.sec.questions[d.q], m = q && musicCmd(q, d.na ? 'na' : 'frag'); if (m) { store.set(`${P}/music`, m); toast('Speelt op het scherm'); } else toast('Geen fragment ingesteld'); },
   export() { downloadExcel(questions(), 'paco-ciao-kwis-vragen.xlsx'); },
-  meer() { st.meer = !st.meer; render(); },
+  meer() { const id = st.pub.q?.id; st.meer = st.meer === id ? null : id; render(); if (st.meer) $('.meerknop')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   async copy(d) { try { await navigator.clipboard.writeText(d.v); toast('Link gekopieerd'); } catch { prompt('Kopieer de link:', d.v); } },
   addteam() { const order = Math.max(0, ...teams().map(t => t.order || 0)) + 1; store.set(`${P}/teams/${rid(8)}`, { order, name: '', members: '' }); },
   delteam(d) { if (confirm('Dit team verwijderen?')) store.update(P, { [`teams/${d.tid}`]: null, [`photos/${d.tid}`]: null }); },
@@ -703,13 +716,10 @@ const acts = {
     await store.set(`${S}/judg/${qid}/${d.tid}/${d.p}`, d.v === '1');
     if (st.sec.done?.[qid]) await store.set(`${P}/scores`, calcScores(Object.keys(st.sec.done), st.pub.ronde || st.sec.questions[qid].round)); // achteraf verbeterd: stand klopt meteen
   },
-  auto() {
-    const q = st.sec.questions[st.pub.q.id], up = {};
-    for (const t of teams()) for (const p of partsOf(q)) { if (verdict(q, t.id, p) !== undefined) continue; const s = suggestion(q, t.id, p); if (s !== 'bijna') up[`${t.id}/${p}`] = s === 'goed'; }
-    if (Object.keys(up).length) store.update(`${S}/judg/${q.id}`, up); else toast('Alleen de twijfelgevallen staan nog open');
-  },
   async reveal() {
     const q = st.sec.questions[st.pub.q.id]; if (!allJudged(q)) return;
+    const up = {}; for (const t of teams()) for (const p of partsOf(q)) if (verdict(q, t.id, p) === undefined) up[`${t.id}/${p}`] = oordeel(q, t.id, p);
+    if (Object.keys(up).length) await store.update(`${S}/judg/${q.id}`, up);
     const done = [...Object.keys(st.sec.done || {}), q.id];
     await store.set(`${S}/done/${q.id}`, Date.now());
     await store.update(P, { reveal: revealOf(q), scores: calcScores(done, q.round), state: { phase: 'answer', n: Date.now() } });
