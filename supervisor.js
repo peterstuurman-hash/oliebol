@@ -359,7 +359,10 @@ function gameHtml() {
   const nextBtn = !next || (firstOfRound && !roundShown) ? '' : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn || rondesHtml(next, roundShown);
-  const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">↻ Opnieuw</button><button data-act="stopmusic">■ Muziek uit</button></div>` : '';
+  const loopt = !!pub.q?.fotoAan || ['play', 'video'].includes(pub.music?.cmd);
+  const speel = q => !(q.music || q.video || q.photo || q.photoFile) ? '' : loopt
+    ? '<div class="row speel"><button data-act="fragaan">↻ Opnieuw</button><button data-act="fraguit">■ Fragment uit</button></div>'
+    : '<div class="row speel"><button class="go" data-act="fragaan">▶ Start fragment</button></div>';
   const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Muziek uit</button></div>` : '';
   // alles om de vraag in te stellen zit dicht, onderaan; bij de volgende vraag staat het vanzelf weer dicht
   const instellen = q => `<button class="ghost wide meerknop" data-act="meer">${st.meer === q.id ? '▴ Sluiten' : '▾ Antwoord en instellingen'}</button>${st.meer === q.id ? `<section class="card meer">
@@ -654,9 +657,9 @@ const acts = {
   round(d) { const r = +d?.r || nextQ()?.round, q = questions().find(x => x.round === r && !st.sec.done?.[x.id]); if (q) store.update(P, { ronde: q.round, state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() }, music: stopMusic() }); },
   show(d, q = nextQ()) {
     if (!q) return;
-    // het fragment van de vraag start meteen mee
+    // alleen de vraag; muziek, video en foto komen pas met Start fragment
     store.update(P, { q: screenQ(q),
-      reveal: null, music: musicCmd(q, 'frag') || stopMusic(), state: { phase: 'question', n: Date.now() } });
+      reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
   view() { const l = seenQs(), i = l.findIndex(q => q.id === st.pub.q?.id), nu = ['lobby', 'round'].includes(st.pub.state?.phase); st.view = (nu || i < 0 ? l[nu && i >= 0 ? i : l.length - 1] : l[i - 1] || l[i])?.id; render(); scrollTo(0, 0); },
   goto(d) { st.view = d.q; render(); },
@@ -685,6 +688,9 @@ const acts = {
   // tijdens de vraag het fragment; na STOP het fragment na de vraag (met het antwoord), dat doorloopt tot de volgende vraag
   play(d, frag) { const q = st.sec.questions[st.pub.q.id], m = musicCmd(q, st.pub.state?.phase !== 'question' && !frag ? 'na' : 'frag'); if (m) store.set(`${P}/music`, m); else toast('Geen fragment ingesteld'); },
   fragment() { acts.play(null, true); },
+  // alles wat bij de vraag hoort tegelijk op het scherm: muziek of video, en de foto
+  fragaan() { const q = st.sec.questions[st.pub.q.id]; store.update(P, { music: musicCmd(q, 'frag') || stopMusic(), 'q/fotoAan': q.photo || q.photoFile ? true : null }); },
+  fraguit() { store.update(P, { music: stopMusic(), 'q/fotoAan': null }); },
   stopmusic() { store.set(`${P}/music`, stopMusic()); },
   stop() { setPhase('closed', { music: stopMusic() }); },
   async newlink(d) {
@@ -712,7 +718,7 @@ const acts = {
     if (phase === 'closed') {
       if (!confirm('De vraag heropenen? Teams kunnen weer typen. Wat al gekeurd is vervalt.')) return;
       await store.set(`${S}/judg/${q.id}`, null);
-      return setPhase('question', { music: stopMusic(), ...Object.fromEntries(Object.keys(st.pub.answers?.[q.id] || {}).map(t => [`answers/${q.id}/${t}/sent`, null])) });
+      return setPhase('question', { music: stopMusic(), 'q/fotoAan': null, ...Object.fromEntries(Object.keys(st.pub.answers?.[q.id] || {}).map(t => [`answers/${q.id}/${t}/sent`, null])) });
     }
     if (phase === 'answer') {
       if (!confirm('Terug naar keuren? Het antwoord verdwijnt van het scherm en de punten van deze vraag worden teruggedraaid.')) return;

@@ -119,7 +119,7 @@ async function openWacht() {
 // YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
 let yt = null, ytTick = null, ytApi = null, ytBeurt = 0;
 function stopVideo() { ytBeurt++; clearInterval(ytTick); ytTick = null; try { yt?.destroy(); } catch {} yt = null; $('#video').hidden = true; $('#video').innerHTML = '<div id="ytbox"></div>'; }
-function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; s.remove(); melding('YouTube laadt niet. Controleer het internet en druk op Opnieuw.'); }; document.head.append(s); }); }
+function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; s.remove(); melding('YouTube laadt niet. Controleer het internet en druk nog eens op Start fragment.'); }; document.head.append(s); }); }
 async function video(m) {
   const beurt = ytBeurt, YT = await loadYt(); if (beurt !== ytBeurt) return; // intussen gestopt
   let begonnen = false; $('#video').hidden = false; $('#video').classList.toggle('geluid', !!m.sound);
@@ -131,7 +131,7 @@ async function video(m) {
       onStateChange: e => { if (e.data === 1) begonnen = true; if (e.data === 0 && yt === mine) { if (m.loop) { mine.seekTo(start, true); mine.playVideo(); } else stopVideo(); } } } });
   ytTick = setInterval(() => { if (yt !== mine || !end || !mine.getCurrentTime) return; if (mine.getCurrentTime() >= end) { if (m.loop) mine.seekTo(start, true); else stopVideo(); } }, 200);
   for (const ms of [3000, 7000, 12000]) setTimeout(() => { if (yt === mine && !begonnen) mine.playVideo?.(); }, ms); // blijft hij stilstaan, dan nog een zetje
-  setTimeout(() => { if (yt === mine && !begonnen) melding('YouTube start niet. Controleer het internet op de schermlaptop en druk op Opnieuw.'); }, 25000);
+  setTimeout(() => { if (yt === mine && !begonnen) melding('YouTube start niet. Controleer het internet op de schermlaptop en druk nog eens op Start fragment.'); }, 25000);
 }
 function music(m) {
   if (m && m.cmd !== 'stop') stopShow();
@@ -141,7 +141,7 @@ function music(m) {
   clip = m;
   melding('');
   const url = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
-  const go = () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk op Opnieuw.")); };
+  const go = () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk nog eens op Start fragment.")); };
   // staat het bestand al klaar (vooraf geladen of net gespeeld), dan start het meteen
   if (player.src === url && player.readyState >= 1) go(); else { player.src = url; player.addEventListener('loadedmetadata', go, { once: true }); }
 }
@@ -205,7 +205,7 @@ function view() {
     const maat = Math.max(3, Math.min(9, 26 / rs.length, 280 / langst)).toFixed(1);
     return `<span class="${cls} regels" style="font-size:${maat}vh">${rs.map(x => `<span>${esc(x)}</span>`).join('')}</span>`;
   };
-  if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; const foto = q.photo || (q.photoFile && local.get(String(q.photoFile).toLowerCase())) || ''; return `<div class="question ${ph}" style="--rest:${rest}ms">
+  if (ph === 'question' || ph === 'closed') { const rest = ph === 'closed' ? stopRest() : 0; const nr = 'Vraag ' + q.nr; const foto = q.fotoAan && (q.photo || q.photoFile && local.get(String(q.photoFile).toLowerCase())) || ''; return `<div class="question ${ph}" style="--rest:${rest}ms">
       ${qhead(q)}${q.music ? '<div class="note">♪</div>' : ''}
       <div class="vakwrap"><h1 class="vak">${!q.hide ? regel(q.text) : regel(nr)}</h1>
         ${rest > 0 ? `<div class="stopstamp" style="--rest:${rest}ms">STOP!</div>` : ''}</div>
@@ -262,7 +262,7 @@ function render() {
     lastPhase = ph;
   }
   // foto bij de vraag: beeldvullend zolang de vraag open staat
-  { const fq = ph === 'question' ? pub.q : null, src = fq ? fq.photo || (fq.photoFile && local.get(String(fq.photoFile).toLowerCase())) || '' : '', el = $('#fotogroot');
+  { const fq = ph === 'question' && pub.q?.fotoAan ? pub.q : null, src = fq ? fq.photo || (fq.photoFile && local.get(String(fq.photoFile).toLowerCase())) || '' : '', el = $('#fotogroot');
     if (el.dataset.src !== src) { el.dataset.src = src; el.hidden = !src; el.innerHTML = src ? `<img src="${src}" alt="">` : ''; } }
   { const z = !!pub.zwart && !pub.karaoke?.on; $('#zwart').hidden = !z; document.body.classList.toggle('zwartbeeld', z); }
   karaoke(); showTik();
