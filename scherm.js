@@ -187,13 +187,36 @@ function render() {
   // foto bij de vraag: beeldvullend zolang de vraag open staat
   { const fq = ph === 'question' ? pub.q : null, src = fq ? fq.photo || (fq.photoFile && local.get(String(fq.photoFile).toLowerCase())) || '' : '', el = $('#fotogroot');
     if (el.dataset.src !== src) { el.dataset.src = src; el.hidden = !src; el.innerHTML = src ? `<img src="${src}" alt="">` : ''; } }
-  if (pub.music && pub.music.n !== lastMusic) { lastMusic = pub.music.n; music(pub.music); }
+  karaoke();
+  if (pub.music && pub.music.n !== lastMusic)
+ { lastMusic = pub.music.n; music(pub.music); }
   // zet de mp3 van deze vraag alvast klaar, zodat Speel zonder wachten start
   const pre = pub.q?.pre || [], wil = ph === 'question' ? pre[0] : ph === 'closed' || ph === 'answer' ? pre[1] ?? pre[0] : null;
   if (wil && player.paused && lastPre !== pub.q.id + ':' + wil) { lastPre = pub.q.id + ':' + wil; const u = opHash.get(wil); if (u && player.src !== u) { clip = null; player.src = u; player.load(); } }
 }
 
-store.on(`pub/${gid}`, v => { pub = v || {}; render(); });
+// ---------- karaoke: het scherm neemt een venster van deze laptop over (bijv. Spotify met songtekst) ----------
+let kStream = null;
+async function kiesVenster() {
+  try {
+    const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+    kStream?.getTracks().forEach(t => t.stop());
+    kStream = s; s.getVideoTracks()[0].addEventListener('ended', () => { if (kStream === s) { kStream = null; karaoke(); } });
+    const v = $('#kvideo'); v.srcObject = s; v.play().catch(() => {});
+  } catch { /* geen venster gekozen */ }
+  karaoke();
+}
+function karaoke() {
+  const k = pub.karaoke, el = $('#karaoke'), aan = !!k?.on;
+  el.hidden = !aan; document.body.classList.toggle('kar', aan);
+  if (!aan) { if (kStream) { kStream.getTracks().forEach(t => t.stop()); kStream = null; $('#kvideo').srcObject = null; } return; }
+  $('#kkies').hidden = !!kStream; $('#kvideo').hidden = !kStream;
+  $('#kvideo').style.transform = `translate(${k.x || 0}%, ${k.y || 0}%) scale(${k.zoom || 1})`;
+}
+$('#kkies').addEventListener('click', kiesVenster);
+
+store.on(`pub/${gid}`,
+ v => { pub = v || {}; render(); });
 
 // Aftelklok naar 2027 onder het logo
 (function () {

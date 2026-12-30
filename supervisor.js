@@ -395,12 +395,26 @@ function pageHtml() {
   if (st.tab === 'game') return gameHtml();
   if (st.tab === 'stand') return standHtml();
   if (st.tab === 'links') return linksHtml();
+  if (st.tab === 'karaoke') return karaokeHtml();
   const [, , teamsSec, vragenSec, resetSec] = setupHtml().split(/(?=<section class="card">)/);
   return st.tab === 'vragen' ? vragenHtml() + (st.edit ? '' : resetSec) : teamsSec;
 }
+function karaokeHtml() {
+  const k = st.pub.karaoke || {}, z = k.zoom || 1;
+  if (!k.on) return `<section class="card center"><h2>Karaoke</h2>
+    <p class="hint">Het scherm toont een venster van de schermlaptop in een kader, bijvoorbeeld Spotify met de songtekst. Het geluid komt gewoon uit Spotify.</p></section>
+    <button class="big go" data-act="karaoke" data-on="1">🎤 Start karaoke</button>`;
+  return `<section class="card center"><h2>Karaoke staat aan</h2>
+    <p class="hint">Klik op de schermlaptop één keer op de knop in beeld en kies het venster van Spotify.</p>
+    <p class="qmeta">Uitsnede: ${Math.round(z * 100)}%</p>
+    <div class="row"><button data-act="kzoom" data-d="-0.1">− Kleiner</button><button data-act="kzoom" data-d="0.1">+ Groter</button></div>
+    <div class="row"><button data-act="kschuif" data-x="5">←</button><button data-act="kschuif" data-y="5">↑</button><button data-act="kschuif" data-y="-5">↓</button><button data-act="kschuif" data-x="-5">→</button></div>
+    <button class="ghost wide" data-act="kreset">Hele venster tonen</button></section>
+    <button class="big" data-act="karaoke" data-on="">■ Stop karaoke</button>`;
+}
 function statusText() {
   const { pub } = st, ph = pub.state?.phase || 'lobby', q = pub.q;
-  if (st.tab !== 'game') return { teams: 'Teams', vragen: 'Vragen', links: 'Links', stand: 'Stand' }[st.tab] || '';
+  if (st.tab !== 'game') return { teams: 'Teams', vragen: 'Vragen', links: 'Links', stand: 'Stand', karaoke: 'Karaoke' }[st.tab] || '';
   if (!pub.meta?.started) return 'Voor de start';
   if (ph === 'round') return `Ronde ${pub.state.round}`;
   if (ph === 'drum' || ph === 'standings') return 'Stand';
@@ -410,7 +424,7 @@ function statusText() {
 function menuHtml() {
   const ph = st.pub.state?.phase, terug = st.pub.meta?.started && !st.sec.hold && !st.view && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
   const item = (tab, label) => `<button data-tab="${tab}" class="${st.tab === tab ? 'on' : ''}">${label}</button>`;
-  return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}
+  return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('karaoke', '🎤 Karaoke')}
     ${terug ? '<button data-act="back" class="menuback">↩ Eén stap terug</button>' : ''}
     ${!st.pub.meta?.started && teams().length && questions().length ? '<button data-act="forcestart" class="menuback">Noodstart zonder foto\'s</button>' : ''}`;
 }
@@ -479,9 +493,13 @@ const acts = {
   forcestart() { if (confirm('Toch starten? Teams zonder goedgekeurde foto krijgen de mascotte in beeld.')) acts.start(); },
   template() { downloadExcel(Object.values(rowsToQuestions(toRows(DEMO))), 'paco-ciao-kwis-sjabloon.xlsx'); },
   demo() { if (!questions().length || confirm('De huidige vragen vervangen door voorbeeldvragen?')) store.set(`${S}/questions`, rowsToQuestions(toRows(DEMO))); },
+  karaoke(d) { if (d.on) store.set(`${P}/music`, stopMusic()); store.set(`${P}/karaoke`, d.on ? { on: true, zoom: st.pub.karaoke?.zoom || 1, x: st.pub.karaoke?.x || 0, y: st.pub.karaoke?.y || 0 } : { ...(st.pub.karaoke || {}), on: false }); },
+  kzoom(d) { const z = Math.min(4, Math.max(1, Math.round(((st.pub.karaoke?.zoom || 1) + +d.d) * 10) / 10)); store.update(`${P}/karaoke`, { zoom: z }); },
+  kschuif(d) { const k = st.pub.karaoke || {}, b = v => Math.max(-60, Math.min(60, v)); store.update(`${P}/karaoke`, { x: b((k.x || 0) + (+d.x || 0)), y: b((k.y || 0) + (+d.y || 0)) }); },
+  kreset() { store.update(`${P}/karaoke`, { zoom: 1, x: 0, y: 0 }); },
   async restart() {
     if (!confirm('Spel opnieuw starten? Alle antwoorden, punten en de stand worden gewist. Teams, foto\'s en vragen blijven staan.')) return;
-    for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown']) await store.set(`${P}/${k}`, null);
+    for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown', 'karaoke']) await store.set(`${P}/${k}`, null);
     for (const k of ['judg', 'done', 'hold']) await store.set(`${S}/${k}`, null);
     await store.set(`${P}/music`, stopMusic());
     await store.set(`${P}/state`, { phase: 'lobby', n: Date.now() });
