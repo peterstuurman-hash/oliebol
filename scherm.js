@@ -198,7 +198,8 @@ function render() {
 
 // het kieslijstje van de browser haalt het scherm uit volledig beeld: zet het terug, anders bij de eerstvolgende klik
 const volBeeld = () => { if (!document.fullscreenElement && !$('#gate')) document.documentElement.requestFullscreen?.().catch(() => {}); };
-document.addEventListener('click', volBeeld);
+document.addEventListener('click', e => { if (!kBezig && !e.target.closest('#kkies, #kvoor')) volBeeld(); }); // niet tijdens het kieslijstje: dat kan dan vastlopen
+let kBezig = false;
 
 // ---------- aftelvideo: start vanzelf en eindigt precies op het ingestelde moment ----------
 const ev = $('#eindvideo'); let evFile = '', evDur = 0;
@@ -219,6 +220,7 @@ setInterval(eindTik, 200);
 // ---------- karaoke: het scherm neemt een venster van deze laptop over (bijv. Spotify met songtekst) ----------
 let kStream = null, kAan = false;
 async function kiesVenster() {
+  if (kBezig) return; kBezig = true;
   try {
     // de kwis blijft vooraan: de browser springt na het kiezen niet naar het gedeelde tabblad of venster
     const opt = { video: { frameRate: 30, displaySurface: 'window' }, audio: false }; // venster i.p.v. tabblad: dan zet Chrome geen deelbalk boven de kwis
@@ -230,6 +232,7 @@ async function kiesVenster() {
     kStream = s; s.getVideoTracks()[0].addEventListener('ended', () => { if (kStream === s) { kStream = null; karaoke(); } });
     const v = $('#kvideo'); v.srcObject = s; v.play().catch(() => {});
   } catch { /* geen venster gekozen */ }
+  kBezig = false;
   volBeeld();
   karaoke();
 }
