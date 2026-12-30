@@ -476,7 +476,6 @@ store.on(`pub/${gid}`,
   const p = n => String(n).padStart(2, '0');
   function tik() {
     let s = Math.floor((doel - Date.now()) / 1000);
-    document.body.classList.toggle('laatste', (s > 0 && s <= 1800) || (!!params.get('groot') && performance.now() < 60000)); // van 23:30 tot middernacht groot in beeld; &groot=1 laat dat een minuut zien
     el.style.display = s <= 0 ? 'none' : ''; // op 1 januari is de klok weg
     if (s <= 0) return;
     const laatste = s < 86400; s %= 86400; // op de avond zelf tellen alleen uren, minuten en seconden
