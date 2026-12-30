@@ -624,3 +624,7 @@ body.zw .vakwrap .stopstamp::before, body.zw .vakwrap .stopstamp::after { border
 body.kar #strip, body.kar #video, body.kar .fotogroot { visibility: hidden; }
 body.kar #stamp { z-index: 7; }
 #kkies { width: auto; justify-self: center; align-self: center; }
+/* karaoke: logo en klok linksboven, het kader eronder */
+body.kar #stamp { left: 2.2vw; right: auto; }
+body.kar #fles { display: none; }
+.kkader { width: min(90vw, 136vh); margin-top: 16vh; }

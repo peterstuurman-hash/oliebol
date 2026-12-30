@@ -199,7 +199,12 @@ function render() {
 let kStream = null;
 async function kiesVenster() {
   try {
-    const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+    // de kwis blijft vooraan: de browser springt na het kiezen niet naar het gedeelde tabblad of venster
+    const opt = { video: { frameRate: 30 }, audio: false };
+    if (window.CaptureController) { opt.controller = new CaptureController(); }
+    const p = navigator.mediaDevices.getDisplayMedia(opt);
+    const s = await p;
+    try { opt.controller?.setFocusBehavior('no-focus-change'); } catch { /* te laat of niet ondersteund */ }
     kStream?.getTracks().forEach(t => t.stop());
     kStream = s; s.getVideoTracks()[0].addEventListener('ended', () => { if (kStream === s) { kStream = null; karaoke(); } });
     const v = $('#kvideo'); v.srcObject = s; v.play().catch(() => {});
