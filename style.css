@@ -631,3 +631,6 @@ body.kar #stamp { z-index: 7; }
 #eindvideo[hidden] { display: none; }
 /* karaoke uit: het beeld blijft onzichtbaar meelopen, zodat het niet stilvalt */
 #karaoke[hidden] { display: grid; visibility: hidden; pointer-events: none; }
+/* na het kieslijstje staat het scherm niet meer beeldvullend: een klik zet het terug */
+#kvol { position: fixed; inset: 0; z-index: 40; width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #000d; color: #fff; font-family: var(--display); font-size: 5vh; text-transform: uppercase; cursor: pointer; }
+#kvol[hidden] { display: none; }

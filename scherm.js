@@ -223,7 +223,7 @@ async function kiesVenster() {
   if (kBezig) return; kBezig = true;
   try {
     // de kwis blijft vooraan: de browser springt na het kiezen niet naar het gedeelde tabblad of venster
-    const opt = { video: { frameRate: 30, displaySurface: 'window' }, audio: false }; // venster i.p.v. tabblad: dan zet Chrome geen deelbalk boven de kwis
+    const opt = { video: { frameRate: 30, displaySurface: 'browser' }, audio: false }; // tabblad: dat blijft altijd meelopen, ook als de kwis ervoor staat
     if (window.CaptureController) { opt.controller = new CaptureController(); }
     const p = navigator.mediaDevices.getDisplayMedia(opt);
     const s = await p;
@@ -234,6 +234,7 @@ async function kiesVenster() {
   } catch { /* geen venster gekozen */ }
   kBezig = false;
   volBeeld();
+  $('#kvol').hidden = !kStream || !!document.fullscreenElement || !!$('#gate');
   karaoke();
 }
 function karaoke() {
@@ -248,6 +249,8 @@ function karaoke() {
   $('#kvideo').style.filter = k.kleur ? '' : `grayscale(1) contrast(${k.contrast || 3})`;
 }
 $('#kkies').addEventListener('click', kiesVenster);
+$('#kvol').addEventListener('click', () => { $('#kvol').hidden = true; });
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) $('#kvol').hidden = true; else if (kStream && !$('#gate')) $('#kvol').hidden = false; });
 $('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Karaokevenster gekozen ✓' : '🎤 Kies alvast het karaokevenster'; });
 
 store.on(`pub/${gid}`,
