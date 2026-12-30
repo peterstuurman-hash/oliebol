@@ -575,15 +575,16 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
 .bewerk .row { align-items: flex-end; }
 .qfotoklein { display: block; max-width: 100%; max-height: 220px; margin-bottom: 10px; border: 2px solid var(--gold); }
 
-/* champagnefles links van de klok: de hals wijst naar klok en logo, de straal spuit er in vlagen in een boog overheen */
-#fles { position: absolute; right: calc(100% + 9vh); bottom: 1vh; width: 5.2vh; height: 14vh; transform-origin: 50% 85%; transform: rotate(55deg); animation: flesschud 7s ease-in-out infinite; }
-#fles svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 .4vh .6vh #000a); }
-#spuit { position: absolute; left: -1.9vh; bottom: 9.9vh; width: 0; height: 0; z-index: 2; }
-#spuit i { position: absolute; left: 0; top: 0; width: calc(.7vh + var(--k) * .05vh); height: calc(.7vh + var(--k) * .05vh); border-radius: 50%; background: #fff7d6; box-shadow: 0 0 .8vh #ffe9a0; opacity: 0;
-  --ver: calc(9vh + var(--k) * 1.5vh); --top: calc(-5vh - var(--k) * .55vh); --val: calc(1vh + var(--k) * .6vh);
-  animation: spuit 7s linear infinite; animation-delay: calc(var(--k) * .09s); }
-@keyframes spuit { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 2% { opacity: 1; } 9% { transform: translate(calc(var(--ver) * .5), var(--top)) scale(1); opacity: 1; } 16% { opacity: .9; transform: translate(calc(var(--ver) * .85), calc(var(--top) * .35)); } 22% { opacity: 0; transform: translate(var(--ver), var(--val)) scale(.6); } 100% { opacity: 0; transform: translate(0, 0); } }
-@keyframes flesschud { 0%, 30%, 100% { transform: rotate(55deg); } 3% { transform: rotate(49deg); } 6% { transform: rotate(59deg); } 9% { transform: rotate(51deg); } 12% { transform: rotate(57deg); } 16% { transform: rotate(55deg); } }
+/* af en toe een klein vuurpijltje door de 2027: om de 5 seconden een, met rust ertussen */
+#vuur { position: absolute; inset: 0; pointer-events: none; }
+.pijl { position: absolute; width: 0; height: 0; }
+.p1 { left: 27%; top: 4.4vh; }
+.p2 { left: 76%; top: 5.2vh; --na: 5s; }
+.pijl i { position: absolute; left: 0; top: 0; opacity: 0; animation: 10s linear var(--na, 0s) infinite; }
+.staart { width: .35vh; height: 1.8vh; margin-left: -.17vh; border-radius: 1vh; background: linear-gradient(#fff7d6, transparent); animation-name: pijlop !important; }
+.vonk { width: .5vh; height: .5vh; margin: -.25vh; border-radius: 50%; background: var(--k); box-shadow: 0 0 .7vh var(--k); animation-name: vonk !important; }
+@keyframes pijlop { 0% { opacity: 0; transform: translateY(5vh); } 1% { opacity: 1; } 7% { opacity: 1; transform: translateY(.3vh); } 8%, 100% { opacity: 0; transform: translateY(0); } }
+@keyframes vonk { 0%, 7% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(.6); } 8% { opacity: 1; } 14% { opacity: 1; transform: rotate(var(--a)) translateY(-2.8vh) scale(1); } 22%, 100% { opacity: 0; transform: rotate(var(--a)) translateY(-3.5vh) scale(.3); } }
 
 /* kader lager, zodat het onder het logo en de klok blijft */
 #stage > .question, #stage > .answer { padding-top: 13vh; }
@@ -608,7 +609,7 @@ body[data-phase=answer] #stage { padding-left: 20vw; }
 .fotogroot img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fotogroot[hidden] { display: none; }
 
-/* proefstijl zwart-wit (scherm.html?...&stijl=zw): alles zwart en wit, alleen de fles in kleur */
+/* proefstijl zwart-wit (scherm.html?...&stijl=zw): alles zwart en wit */
 body.screen.zw { --gold: #f2f2f2; --sugar: #ffffff; --wall: #000; --wall2: #000; --night: #000; background: #000; }
 body.screen.zw::after { background: #000; box-shadow: 0 -.2vh 0 #333; }
 body.screen.zw { --green: #f2f2f2; --red: #cfcfcf; --pink: #dddddd; --dough: #cfcfcf; }
@@ -636,7 +637,7 @@ body.zw .vakwrap .stopstamp::before, body.zw .vakwrap .stopstamp::after { border
 body.kar .ytvak.aan, body.kar #strip, body.kar #video, body.kar .fotogroot { visibility: hidden; }
 body.kar #stamp { z-index: 7; }
 #kkies { width: auto; justify-self: center; align-self: center; }
-/* karaoke: logo, klok en fles blijven rechtsboven, het kader eronder */
+/* karaoke: logo en klok blijven rechtsboven, het kader eronder */
 .kkader { width: min(90vw, 136vh); margin-top: 16vh; }
 /* aftelvideo: beeldvullend over alles heen */
 #eindvideo { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #000; z-index: 30; }
@@ -646,16 +647,18 @@ body.kar #stamp { z-index: 7; }
 /* na het kieslijstje staat het scherm niet meer beeldvullend: een klik zet het terug */
 #kvol { position: fixed; inset: 0; z-index: 40; width: 100vw; height: 100vh; border: 0; border-radius: 0; background: #000d; color: #fff; font-family: var(--display); font-size: 5vh; text-transform: uppercase; cursor: pointer; }
 #kvol[hidden] { display: none; }
-/* zwart beeld: alles zwart, alleen logo, fles en klok op hun gewone plek rechtsboven */
+/* zwart beeld: alles zwart, alleen logo en klok op hun gewone plek rechtsboven */
 #zwart { position: fixed; inset: 0; z-index: 6; background: #000; }
 #zwart[hidden] { display: none; }
 body.zwartbeeld .ytvak.aan, body.zwartbeeld #strip, body.zwartbeeld #video, body.zwartbeeld .fotogroot { visibility: hidden; }
 body.zwartbeeld #stamp { z-index: 7; }
-/* logo, fles en klok staan altijd rechtsboven, overal even groot als bij het spel */
+/* logo en klok staan altijd rechtsboven, overal even groot als bij het spel */
 /* over een video heen: goed leesbaar houden, ook op een licht beeld */
 body:is(:has(#eindvideo:not([hidden])), :has(#show:not([hidden]) :is(video, .svak)), :has(#video:not(.uit):not(.geluid))) #stamp { z-index: 31; opacity: 1; }
-body:is(:has(#eindvideo:not([hidden])), :has(#show:not([hidden]) :is(video, .svak)), :has(#video:not(.uit):not(.geluid))) #stamp img { mix-blend-mode: normal; filter: invert(1) drop-shadow(0 0 .5vh #000) drop-shadow(0 0 1.2vh #000); }
+body:is(:has(#eindvideo:not([hidden])), :has(#show:not([hidden]) :is(video, .svak)), :has(#video:not(.uit):not(.geluid))) #stamp img { filter: drop-shadow(0 0 .5vh #000) drop-shadow(0 0 1.2vh #000); }
 body:is(:has(#eindvideo:not([hidden])), :has(#show:not([hidden]) :is(video, .svak)), :has(#video:not(.uit):not(.geluid))) #stamp #klok { text-shadow: 0 0 .5vh #000, 0 0 1.2vh #000; }
+/* 2027 in goud, in de letters van Paco Ciao; samen even hoog als het oude logo, zodat de klok op zijn plek blijft */
+body.screen #stamp img { width: 15.2vh; height: 4.07vh; margin: 3.4vh -.1vh 2.03vh; filter: none; mix-blend-mode: normal; }
 /* ondertitel: zin voor zin onderin over de video */
 #ondertitel { position: fixed; left: 4vw; right: 4vw; bottom: 6vh; z-index: 32; margin: 0; text-align: center; font-family: var(--display); font-weight: 700; font-size: 7.5vh; line-height: 1.15; letter-spacing: .02em; color: #fff; text-shadow: 0 0 .6vh #000, 0 0 1.4vh #000, 0 .3vh .6vh #000; pointer-events: none; }
 #ondertitel:empty { display: none; }
