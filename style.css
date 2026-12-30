@@ -662,6 +662,9 @@ body:is(:has(#eindvideo:not([hidden])), :has(#show:not([hidden]) :is(video, .sva
 #karaoke { justify-items: start; }
 .kkader { width: min(136vh, calc(100vw - 38vh)); margin: 0 0 0 1.2vw; }
 body.kar #fles { right: 8.5vh; bottom: -13vh; }
+/* ondertitel: zin voor zin onderin over de video */
+#ondertitel { position: fixed; left: 4vw; right: 4vw; bottom: 6vh; z-index: 32; margin: 0; text-align: center; font-family: var(--display); font-weight: 700; font-size: 7.5vh; line-height: 1.15; letter-spacing: .02em; color: #fff; text-shadow: 0 0 .6vh #000, 0 0 1.4vh #000, 0 .3vh .6vh #000; pointer-events: none; }
+#ondertitel:empty { display: none; }
 /* supervisor: keuze wat er op het scherm staat */
 .menukop { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
 #menu .beeldrij { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }

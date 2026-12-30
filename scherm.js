@@ -76,12 +76,15 @@ function rankSound(final) {
 }
 
 /* ---------- muziek ---------- */
-const local = new Map(), opHash = new Map(); const videos = new Map();
+const local = new Map(), opHash = new Map(); const videos = new Map(), ondertitels = new Map(); // ondertitels: 'naam van de video zonder .mp4' -> [{ van, tot, tekst }]
 let clip = null, lastPre = '';
+const kaal = n => n.toLowerCase().replace(/\.\w+$/, '');
+const srtTijd = t => { const [u, m, s] = t.trim().replace(',', '.').split(':'); return +u * 3600 + +m * 60 + +s; };
+const leesSrt = t => t.replace(/\r/g, '').split(/\n\s*\n/).map(b => { const l = b.trim().split('\n'), i = l.findIndex(x => x.includes('-->')); if (i < 0) return null; const [van, tot] = l[i].split('-->').map(srtTijd); return { van, tot, tekst: l.slice(i + 1).join(' ').trim() }; }).filter(x => x && x.tot > x.van && x.tekst);
 function laadMap(files, map) {
   let fotos = 0;
-  local.clear(); opHash.clear(); videos.clear();
-  for (const f of files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) { const u = URL.createObjectURL(f); local.set(f.name.toLowerCase(), u); opHash.set(hash(f.name.toLowerCase()), u); } else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } else if (/\.(mp4|webm|mov|m4v)$/i.test(f.name)) videos.set(f.name, URL.createObjectURL(f)); }
+  local.clear(); opHash.clear(); videos.clear(); ondertitels.clear();
+  for (const f of files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) { const u = URL.createObjectURL(f); local.set(f.name.toLowerCase(), u); opHash.set(hash(f.name.toLowerCase()), u); } else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } else if (/\.(mp4|webm|mov|m4v)$/i.test(f.name)) videos.set(f.name, URL.createObjectURL(f)); else if (/\.srt$/i.test(f.name)) f.text().then(t => ondertitels.set(kaal(f.name), leesSrt(t))).catch(() => {}); }
   const muziek = local.size - fotos;
   $('#folderinfo').textContent = local.size || videos.size ? `Gekozen map: ${map || '(onbekend)'} · ${muziek} muziekbestanden${fotos ? ` · ${fotos} foto's` : ''}${videos.size ? ` · ${videos.size} video${videos.size > 1 ? "'s" : ''}` : ''}` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
   meldVideos();
@@ -413,6 +416,13 @@ function eindTik() {
   else if (!ev.seeking && (ev.paused || Math.abs(ev.currentTime - t) > 0.4)) { ev.currentTime = t; ev.play().catch(() => {}); }
 }
 setInterval(eindTik, 200);
+
+// ---------- ondertitels: een .srt in de map met dezelfde naam als de video, zin voor zin onderin beeld ----------
+setInterval(() => {
+  const juke = $('#show video'), v = !ev.hidden ? ev : juke, naam = !ev.hidden ? evFile : juke ? pub.juke?.file || '' : '';
+  const regel = v && ondertitels.get(kaal(naam))?.find(x => v.currentTime >= x.van && v.currentTime < x.tot), el = $('#ondertitel'), tekst = regel ? regel.tekst : '';
+  if (el.textContent !== tekst) el.textContent = tekst;
+}, 100);
 
 // ---------- karaoke: het scherm neemt een venster van deze laptop over (bijv. Spotify met songtekst) ----------
 let kStream = null, kAan = false;
