@@ -219,6 +219,7 @@ setInterval(eindTik, 200);
 
 // ---------- karaoke: het scherm neemt een venster van deze laptop over (bijv. Spotify met songtekst) ----------
 let kStream = null, kAan = false;
+const kFout = t => { const m = $('#melding'); m.textContent = t; m.hidden = !t; if (t) setTimeout(() => { if (m.textContent === t) m.hidden = true; }, 15000); };
 async function kiesVenster() {
   if (kBezig) return; kBezig = true;
   try {
@@ -228,6 +229,9 @@ async function kiesVenster() {
     const p = navigator.mediaDevices.getDisplayMedia(opt);
     const s = await p;
     try { opt.controller?.setFocusBehavior('no-focus-change'); } catch { /* te laat of niet ondersteund */ }
+    // alleen een Chrome-tabblad blijft meelopen als de kwis ervoor staat; een venster of heel scherm bevriest
+    if ((s.getVideoTracks()[0]?.getSettings?.().displaySurface || 'browser') !== 'browser') { s.getTracks().forEach(t => t.stop()); kFout('Dat was een venster. Kies bovenin het lijstje "Chrome-tabblad" en klik daar Spotify aan.'); kBezig = false; karaoke(); return; }
+    kFout('');
     kStream?.getTracks().forEach(t => t.stop());
     kStream = s; s.getVideoTracks()[0].addEventListener('ended', () => { if (kStream === s) { kStream = null; karaoke(); } });
     const v = $('#kvideo'); v.srcObject = s; v.play().catch(() => {});
@@ -265,7 +269,7 @@ setInterval(() => {
 
 $('#kvol').addEventListener('click', () => { $('#kvol').hidden = true; });
 document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) $('#kvol').hidden = true; else if (kStream && !$('#gate')) $('#kvol').hidden = false; });
-$('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Karaokevenster gekozen ✓' : '🎤 Kies alvast het karaokevenster'; });
+$('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Spotify-tabblad gekozen ✓' : '🎤 Kies alvast het Spotify-tabblad voor karaoke'; });
 
 store.on(`pub/${gid}`,
  v => { pub = v || {}; render(); });
