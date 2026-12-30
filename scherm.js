@@ -41,14 +41,45 @@ function rankSound(final) {
 /* ---------- muziek ---------- */
 const local = new Map(), opHash = new Map(); const videos = new Map();
 let clip = null, lastPre = '';
-$('#folder').addEventListener('change', e => {
+function laadMap(files, map) {
   let fotos = 0;
-  for (const f of e.target.files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) { const u = URL.createObjectURL(f); local.set(f.name.toLowerCase(), u); opHash.set(hash(f.name.toLowerCase()), u); } else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } else if (/\.(mp4|webm|mov|m4v)$/i.test(f.name)) videos.set(f.name, URL.createObjectURL(f)); }
+  local.clear(); opHash.clear(); videos.clear();
+  for (const f of files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) { const u = URL.createObjectURL(f); local.set(f.name.toLowerCase(), u); opHash.set(hash(f.name.toLowerCase()), u); } else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } else if (/\.(mp4|webm|mov|m4v)$/i.test(f.name)) videos.set(f.name, URL.createObjectURL(f)); }
   const muziek = local.size - fotos;
-  const map = (e.target.files[0]?.webkitRelativePath || '').split('/')[0];
   $('#folderinfo').textContent = local.size || videos.size ? `Gekozen map: ${map || '(onbekend)'} · ${muziek} muziekbestanden${fotos ? ` · ${fotos} foto's` : ''}${videos.size ? ` · ${videos.size} video${videos.size > 1 ? "'s" : ''}` : ''}` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
   meldVideos();
+}
+$('#folder').addEventListener('change', e => laadMap(e.target.files, (e.target.files[0]?.webkitRelativePath || '').split('/')[0]));
+// De gekozen map onthouden (Chrome en Edge): na verversen komt hij vanzelf terug, hooguit na één keer toestaan
+const mapDb = (mode, doe) => new Promise((ok, fout) => { const r = indexedDB.open('oliebol-map', 1); r.onupgradeneeded = () => r.result.createObjectStore('map'); r.onerror = () => fout(r.error);
+  r.onsuccess = () => { const db = r.result, t = db.transaction('map', mode), q = doe(t.objectStore('map')); t.oncomplete = () => { db.close(); ok(q.result); }; t.onerror = () => { db.close(); fout(t.error); }; }; });
+async function mapBestanden(h, uit = []) { for await (const x of h.values()) { if (x.kind === 'directory') await mapBestanden(x, uit); else try { uit.push(await x.getFile()); } catch {} } return uit; }
+const opent = naam => { $('#folderinfo').textContent = `De map ${naam} wordt geopend…`; };
+$('#folder').closest('label').addEventListener('click', async e => {
+  if (!window.showDirectoryPicker) return; // andere browsers: het gewone keuzevenster
+  e.preventDefault();
+  let h; try { h = await window.showDirectoryPicker({ id: 'kwis' }); } catch (x) { if (x.name !== 'AbortError') $('#folderinfo').textContent = 'De map openen lukte niet. Probeer het nog eens.'; return; }
+  opent(h.name); wachtMap = null; startTekst();
+  laadMap(await mapBestanden(h), h.name);
+  mapDb('readwrite', s => s.put(h, 'map')).catch(() => {});
 });
+let wachtMap = null; // onthouden map waarvoor de browser nog één keer toestemming vraagt
+function startTekst() { const b = $('#startbtn'); if (b) b.textContent = wachtMap ? `Open de map ${wachtMap.name}` : 'Start het scherm'; }
+async function vorigeMap() {
+  try {
+    const h = await mapDb('readonly', s => s.get('map')); if (!h || local.size || videos.size) return;
+    if (await h.queryPermission({ mode: 'read' }) === 'granted') { opent(h.name); laadMap(await mapBestanden(h), h.name); return; }
+    wachtMap = h; startTekst(); $('#folderinfo').textContent = 'De browser vraagt of dit scherm de map weer mag lezen. Kies dan "Bij elk bezoek toestaan".';
+  } catch { $('#folderinfo').textContent = 'De vorige map is niet gevonden. Kies de map opnieuw.'; }
+}
+async function openWacht() {
+  const h = wachtMap; wachtMap = null;
+  try {
+    if (await h.requestPermission({ mode: 'read' }) === 'granted') { opent(h.name); laadMap(await mapBestanden(h), h.name); }
+    else $('#folderinfo').textContent = 'Geen toestemming voor de map. Kies de map opnieuw, of start zonder map.';
+  } catch { $('#folderinfo').textContent = 'De vorige map is niet gevonden. Kies de map opnieuw.'; }
+  startTekst();
+}
 // YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
 let yt = null, ytTick = null, ytApi = null;
 function stopVideo() { clearInterval(ytTick); ytTick = null; try { yt?.destroy(); } catch {} yt = null; $('#video').hidden = true; $('#video').innerHTML = '<div id="ytbox"></div>'; }
@@ -83,7 +114,8 @@ player.addEventListener('timeupdate', () => { if (clip?.end && player.currentTim
 player.addEventListener('ended', restart);
 
 loadYt(); // alvast klaarzetten, dan hapert de eerste YouTube-vraag niet
-$('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remove(); if (!params.get('venster')) document.documentElement.requestFullscreen?.().catch(() => {}); });
+if (gid) vorigeMap();
+$('#startbtn').addEventListener('click', () => { if (wachtMap) { openWacht(); return; } if (!videos.size) meldVideos(); ctx().resume(); $('#gate').remove(); if (!params.get('venster')) document.documentElement.requestFullscreen?.().catch(() => {}); });
 
 /* ---------- beeld ---------- */
 const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (all.blij && ok.blij) return all.blij; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
