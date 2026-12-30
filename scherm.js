@@ -117,18 +117,21 @@ async function openWacht() {
   startTekst();
 }
 // YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
-let yt = null, ytTick = null, ytApi = null;
-function stopVideo() { clearInterval(ytTick); ytTick = null; try { yt?.destroy(); } catch {} yt = null; $('#video').hidden = true; $('#video').innerHTML = '<div id="ytbox"></div>'; }
-function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; s.remove(); melding('YouTube laadt niet. Controleer het internet en druk nog eens op Speel.'); }; document.head.append(s); }); }
+let yt = null, ytTick = null, ytApi = null, ytBeurt = 0;
+function stopVideo() { ytBeurt++; clearInterval(ytTick); ytTick = null; try { yt?.destroy(); } catch {} yt = null; $('#video').hidden = true; $('#video').innerHTML = '<div id="ytbox"></div>'; }
+function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; s.remove(); melding('YouTube laadt niet. Controleer het internet en druk op Opnieuw.'); }; document.head.append(s); }); }
 async function video(m) {
-  const YT = await loadYt(); $('#video').hidden = false; $('#video').classList.toggle('geluid', !!m.sound);
+  const beurt = ytBeurt, YT = await loadYt(); if (beurt !== ytBeurt) return; // intussen gestopt
+  let begonnen = false; $('#video').hidden = false; $('#video').classList.toggle('geluid', !!m.sound);
   const start = m.start || 0, end = m.end > start ? m.end : 0;
   const mine = yt = new YT.Player('ytbox', { videoId: m.id, width: '100%', height: '100%',
     playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start },
-    events: { onReady: e => { if (m.mute) e.target.mute(); else e.target.unMute(); e.target.seekTo(start, true); e.target.playVideo(); },
+    events: { onReady: e => { if (m.mute) e.target.mute(); else e.target.unMute(); e.target.playVideo(); }, // niet spoelen: 'start' staat al goed, en spoelen tijdens een reclame laat hem hangen
       onError: e => { if (yt !== mine) return; const c = e.data; stopVideo(); melding(c === 101 || c === 150 ? 'Deze YouTube-video mag niet buiten YouTube worden afgespeeld. Kies een andere link of gebruik een mp3.' : c === 100 ? 'Deze YouTube-video bestaat niet meer of is privé.' : c === 2 ? 'De YouTube-link klopt niet.' : 'YouTube kan deze video niet afspelen (code ' + c + ').'); },
-      onStateChange: e => { if (e.data === 0 && yt === mine) { if (m.loop) { mine.seekTo(start, true); mine.playVideo(); } else stopVideo(); } } } });
+      onStateChange: e => { if (e.data === 1) begonnen = true; if (e.data === 0 && yt === mine) { if (m.loop) { mine.seekTo(start, true); mine.playVideo(); } else stopVideo(); } } } });
   ytTick = setInterval(() => { if (yt !== mine || !end || !mine.getCurrentTime) return; if (mine.getCurrentTime() >= end) { if (m.loop) mine.seekTo(start, true); else stopVideo(); } }, 200);
+  for (const ms of [3000, 7000, 12000]) setTimeout(() => { if (yt === mine && !begonnen) mine.playVideo?.(); }, ms); // blijft hij stilstaan, dan nog een zetje
+  setTimeout(() => { if (yt === mine && !begonnen) melding('YouTube start niet. Controleer het internet op de schermlaptop en druk op Opnieuw.'); }, 25000);
 }
 function music(m) {
   if (m && m.cmd !== 'stop') stopShow();
@@ -138,7 +141,7 @@ function music(m) {
   clip = m;
   melding('');
   const url = local.get(String(m.file).toLowerCase()) || 'audio/' + encodeURIComponent(m.file);
-  const go = () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk nog eens op Speel.")); };
+  const go = () => { player.currentTime = m.start || 0; player.play().catch(() => melding("De browser blokkeert het geluid. Klik één keer op dit scherm en druk op Opnieuw.")); };
   // staat het bestand al klaar (vooraf geladen of net gespeeld), dan start het meteen
   if (player.src === url && player.readyState >= 1) go(); else { player.src = url; player.addEventListener('loadedmetadata', go, { once: true }); }
 }

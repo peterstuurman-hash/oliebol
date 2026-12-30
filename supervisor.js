@@ -359,7 +359,7 @@ function gameHtml() {
   const nextBtn = !next || (firstOfRound && !roundShown) ? '' : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn || rondesHtml(next, roundShown);
-  const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Muziek uit</button></div>` : '';
+  const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">↻ Opnieuw</button><button data-act="stopmusic">■ Muziek uit</button></div>` : '';
   const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Muziek uit</button></div>` : '';
   // alles om de vraag in te stellen zit dicht, onderaan; bij de volgende vraag staat het vanzelf weer dicht
   const instellen = q => `<button class="ghost wide meerknop" data-act="meer">${st.meer === q.id ? '▴ Sluiten' : '▾ Antwoord en instellingen'}</button>${st.meer === q.id ? `<section class="card meer">
@@ -517,7 +517,7 @@ function balkHtml() {
   return bk('zwart', 'Zwart') + bk('kwis', 'Spel') + bk('karaoke', 'Karaoke') + bk('juke', 'Jukebox');
 }
 function menuHtml() {
-  const ph = st.pub.state?.phase, terug = st.pub.meta?.started && !st.sec.hold && !st.view && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
+  const ph = st.pub.state?.phase, terug = st.pub.meta?.started && !st.sec.hold && !st.view && st.pub.q && ['question', 'closed', 'answer', 'wrong'].includes(ph);
   const item = (tab, label) => `<button data-tab="${tab}" class="${st.tab === tab ? 'on' : ''}">${label}</button>`;
   return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('eind', '🎬 Aftelvideo')}
     ${st.pub.meta?.started ? '<button class="menuback" data-act="restart">↺ Start spel opnieuw</button>' : ''}
@@ -654,8 +654,9 @@ const acts = {
   round(d) { const r = +d?.r || nextQ()?.round, q = questions().find(x => x.round === r && !st.sec.done?.[x.id]); if (q) store.update(P, { ronde: q.round, state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() }, music: stopMusic() }); },
   show(d, q = nextQ()) {
     if (!q) return;
+    // het fragment van de vraag start meteen mee
     store.update(P, { q: screenQ(q),
-      reveal: null, music: stopMusic(), state: { phase: 'question', n: Date.now() } });
+      reveal: null, music: musicCmd(q, 'frag') || stopMusic(), state: { phase: 'question', n: Date.now() } });
   },
   view() { const l = seenQs(), i = l.findIndex(q => q.id === st.pub.q?.id), nu = ['lobby', 'round'].includes(st.pub.state?.phase); st.view = (nu || i < 0 ? l[nu && i >= 0 ? i : l.length - 1] : l[i - 1] || l[i])?.id; render(); scrollTo(0, 0); },
   goto(d) { st.view = d.q; render(); },
@@ -698,16 +699,26 @@ const acts = {
   },
   async back() {
     const phase = st.pub.state?.phase, q = st.sec.questions?.[st.pub.q?.id]; if (!q) return;
+    // de lopende vraag intrekken: terug naar het antwoord van de vorige vraag, of naar het begin van de ronde
+    if (phase === 'question') {
+      const getypt = Object.values(st.pub.answers?.[q.id] || {}).some(a => a.a || a.b);
+      if (!confirm(`Terug naar vóór deze vraag?${getypt ? ' Wat de teams nu hebben ingetypt vervalt.' : ''} Je kunt hem daarna gewoon weer starten.`)) return;
+      const vorige = seenQs().filter(x => x.id !== q.id).pop(), basis = { [`answers/${q.id}`]: null, music: stopMusic() };
+      st.meer = null;
+      return vorige?.round === q.round
+        ? store.update(P, { ...basis, q: screenQ(vorige), reveal: revealOf(vorige), state: { phase: 'answer', n: Date.now() } })
+        : store.update(P, { ...basis, q: null, reveal: null, ronde: q.round, state: { phase: 'round', round: q.round, count: questions().filter(x => x.round === q.round).length, n: Date.now() } });
+    }
     if (phase === 'closed') {
       if (!confirm('De vraag heropenen? Teams kunnen weer typen. Wat al gekeurd is vervalt.')) return;
       await store.set(`${S}/judg/${q.id}`, null);
-      return setPhase('question');
+      return setPhase('question', { music: stopMusic(), ...Object.fromEntries(Object.keys(st.pub.answers?.[q.id] || {}).map(t => [`answers/${q.id}/${t}/sent`, null])) });
     }
     if (phase === 'answer') {
       if (!confirm('Terug naar keuren? Het antwoord verdwijnt van het scherm en de punten van deze vraag worden teruggedraaid.')) return;
       const done = Object.keys(st.sec.done || {}).filter(id => id !== q.id);
       await store.set(`${S}/done/${q.id}`, null);
-      return store.update(P, { reveal: null, scores: calcScores(done, q.round), state: { phase: 'closed', n: Date.now() } });
+      return store.update(P, { reveal: null, music: stopMusic(), scores: calcScores(done, q.round), state: { phase: 'closed', n: Date.now() } });
     }
     if (phase === 'wrong') return setPhase('answer');
   },
