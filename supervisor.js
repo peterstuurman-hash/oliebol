@@ -365,7 +365,7 @@ function gameHtml() {
       <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${q.points}"></label>
       ${musicHtml(q)}</div>` : ''}`;
   const antw = q => `<p class="qans">${esc(q.answer.replaceAll('|', ' / '))}</p>`;
-  const puntenKnop = '<button class="ghost wide" data-tab="stand">± Straf- of extra punten</button>';
+  const puntenKnop = '<button class="ghost wide" data-act="juryopen">± Straf- of extra punten</button>';
   const blader = seenQs().some(q => q.id !== cur?.id || phase === 'lobby' || phase === 'round') ? '<button class="ghost wide" data-act="view">◀ Terugbladeren</button>' : '';
 
   if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (next ? nextBtn : '<section class="card center"><h2>Afgelopen</h2></section>') + rondesHtml(next, roundShown) + (phase === 'standings' ? puntenKnop : '') + blader + '<button class="ghost danger wide" data-act="restart">↺ Start spel opnieuw</button>';
@@ -410,16 +410,18 @@ const juryOpen = () => !!st.pub.jury?.open && st.pub.jury.n > Math.max(st.pub.st
 function standHtml() {
   const vraagLoopt = st.pub.state?.phase === 'question', gekozen = st.pub.teams?.[st.puntTeam] ? st.puntTeam : '', n = st.puntAantal || 1;
   const lijst = Object.entries(st.sec.extra || {}).sort((a, b) => b[1].t - a[1].t);
-  return `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(st.pub.teams, st.pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>
+  const stand = `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(st.pub.teams, st.pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>`;
+  return `${juryOpen() ? '' : stand}
     <section class="card"><h2>Straf- en extra punten</h2>
       ${vraagLoopt ? '<p class="devstate warn">Er loopt een vraag. Punten geven kan na STOP.</p>' : ''}
-      ${!juryOpen() ? `<button class="big go" data-act="juryopen" ${vraagLoopt ? 'disabled' : ''}>Open straf- en extra punten</button>
+      ${!juryOpen() ? `<button class="big go" data-act="juryopen" ${vraagLoopt ? 'disabled' : ''}>± Straf- of extra punten</button>
       <p class="hint">De video start meteen op het grote scherm. Intussen kies jij het team en de punten.</p>` : `<p class="hint">De video staat op het grote scherm. De punten verschijnen als hij klaar is.</p>
       <div class="keuze">${teams().map(t => `<button class="${t.id === gekozen ? 'go' : ''}" data-act="puntteam" data-tid="${t.id}">${esc(teamName(t))}</button>`).join('')}</div>
       <div class="keuze vast">${[1, 2, 3, 5, 10].map(x => `<button class="${x === n ? 'go' : ''}" data-act="puntaantal" data-n="${x}">${x}</button>`).join('')}</div>
       <div class="keuze twee"><button class="straf" data-act="punten" data-soort="straf" ${gekozen ? '' : 'disabled'}>Strafpunten −${n}</button><button class="extra" data-act="punten" data-soort="extra" ${gekozen ? '' : 'disabled'}>Extra punten +${n}</button></div>
       ${gekozen ? '' : '<p class="hint">Kies eerst een team.</p>'}
       <button class="ghost wide" data-act="jurydicht">Sluiten zonder punten</button>`}</section>
+    ${juryOpen() ? stand : ''}
     ${lijst.length ? `<section class="card"><h2>Gegeven</h2>${lijst.map(([id, x]) => `<div class="ronde"><b>${plusMin(x.pts)}</b><span>${esc(teamName(st.pub.teams?.[x.tid]))} · ${new Date(x.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span><button class="ghost" data-act="puntweg" data-id="${id}">Ongedaan maken</button></div>`).join('')}</section>` : ''}`;
 }
 // jukebox: YouTube-links uit de eigen lijst en de mp4's uit de map op het scherm
@@ -590,7 +592,7 @@ const acts = {
   },
   puntteam(d) { st.puntTeam = d.tid; render(); },
   puntaantal(d) { st.puntAantal = +d.n; render(); },
-  juryopen() { if (st.pub.state?.phase === 'question') return; st.puntTeam = ''; st.puntAantal = 1; store.set(`${P}/jury`, { open: true, n: Date.now() }); },
+  juryopen() { if (st.pub.state?.phase === 'question') return; st.puntTeam = ''; st.puntAantal = 1; st.tab = 'stand'; store.set(`${P}/jury`, { open: true, n: Date.now() }); render(); scrollTo(0, 0); },
   jurydicht() { store.set(`${P}/jury`, { open: false, n: Date.now() }); },
   // straf- of extra punten: telt meteen mee en geeft een effect op het scherm
   punten(d) {

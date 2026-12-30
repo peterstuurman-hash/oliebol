@@ -721,6 +721,3 @@ body:has(#eindvideo:not([hidden])) #stamp #klok { text-shadow: 0 0 .5vh #000, 0 
 #zoef .zring { left: 50%; top: var(--y, 30vh); width: 30vh; height: 30vh; margin: -15vh; border: 2vh solid #ffc83d; border-radius: 50%; animation: zring .9s ease-out both; }
 #zoef .zring.twee { border-color: #fff; animation-delay: .16s; }
 @keyframes zring { from { transform: scale(.1); opacity: 1; } to { transform: scale(9); opacity: 0; } }
-.puntkaart.jury { background: #000; }
-.puntkaart.jury h1 { animation: pulse .6s ease-in-out infinite alternate; }
-body.zw .puntkaart.jury h1 { color: #ffc83d; }

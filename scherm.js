@@ -297,11 +297,12 @@ async function showYt(m, klaar) {
   const af = mijn(klaar); let begonnen = false;
   sYt = new YT.Player('showyt', { videoId: m.id, width: '100%', height: '100%',
     playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start },
-    events: { onReady: mijn(e => { e.target.unMute(); e.target.seekTo(start, true); e.target.playVideo(); }),
+    events: { onReady: mijn(e => { e.target.unMute(); e.target.playVideo(); }), // niet spoelen: 'start' staat al goed, en spoelen tijdens een reclame laat hem hangen
       onError: e => af([101, 150].includes(e.data) ? 'Deze YouTube-video mag niet buiten YouTube worden afgespeeld.' : 'YouTube kan deze video niet afspelen.'),
       onStateChange: mijn(e => { if (e.data === 1) begonnen = true; if (e.data === 0) af(); }) } });
   sTick = setInterval(() => { if (beurt === sBeurt && end && sYt?.getCurrentTime && sYt.getCurrentTime() >= end) af(); }, 150);
-  straks(12000, () => { if (!begonnen) af('YouTube start niet. Controleer het internet op de schermlaptop.'); });
+  for (const ms of [3000, 7000, 12000]) straks(ms, () => { if (beurt === sBeurt && !begonnen) sYt?.playVideo?.(); }); // blijft hij stilstaan, dan nog een zetje
+  straks(25000, () => { if (!begonnen) af('YouTube start niet. Controleer het internet op de schermlaptop.'); });
 }
 function startJuke(m) {
   const fout = $('#gate') ? 'Het scherm is nog niet gestart. Klik daar op Start het scherm.' : !ev.hidden ? 'De aftelvideo loopt.' : m.soort === 'mp4' && !videos.has(m.file) ? `${m.file} staat niet in de map op het scherm. Kies daar de map opnieuw.` : '';
@@ -313,7 +314,7 @@ function startJuke(m) {
   v.onerror = () => { if (beurt === sBeurt) stopShow(`${m.file} kan niet worden afgespeeld.`); };
   $('#show').append(v); v.play().catch(() => { if (beurt === sBeurt) stopShow('De browser blokkeert de video. Klik één keer op het scherm.'); });
 }
-const videoWeg = () => { clearInterval(sTick); sTick = null; sWacht.forEach(clearTimeout); sWacht = []; try { sYt?.destroy(); } catch {} sYt = null; };
+const videoWeg = () => { $('#show video')?.pause(); clearInterval(sTick); sTick = null; sWacht.forEach(clearTimeout); sWacht = []; try { sYt?.destroy(); } catch {} sYt = null; };
 function puntKaart(x) {
   videoWeg(); jury = null;
   const t = { id: x.tid, ...pub.teams?.[x.tid] }, straf = x.pts < 0, beurt = sBeurt, foto = photoOf(x.tid, 'punten', straf ? 'sip' : 'blij');
@@ -325,22 +326,29 @@ function puntKaart(x) {
   else { [392, 523, 659, 784].forEach((f, i) => toon(c + i * 0.13, f, i === 3 ? 1.2 : 0.3, 0.3)); crash(); }
   straks(7000, () => { if (beurt === sBeurt) stopShow(); });
 }
-// de supervisor opent straf- en extra punten: de video loopt terwijl hij het team en de punten kiest
+// staat de strafvideo als bestand in de map, dan gaat die voor: start meteen en zonder reclame
+const strafBestand = () => [...videos.keys()].find(n => /strafpunten|inside var/i.test(n));
+function showBestand(naam, klaar, mislukt) {
+  const beurt = sBeurt, v = document.createElement('video'); v.playsInline = true; v.src = videos.get(naam);
+  let eind = 0;
+  v.onloadedmetadata = () => { if (beurt === sBeurt && v.duration > STRAF.end) { v.currentTime = STRAF.start; eind = STRAF.end; } }; // de hele video: alleen het stukje
+  v.onended = () => { if (beurt === sBeurt) klaar(); };
+  const stuk = () => { if (beurt === sBeurt && v.isConnected) mislukt(); }; v.onerror = stuk;
+  $('#show').replaceChildren(v); v.play().catch(stuk);
+  sTick = setInterval(() => { if (beurt === sBeurt && eind && v.currentTime >= eind) klaar(); }, 100);
+}
+// straf- of extra punten geopend: de video start meteen, intussen kiest de supervisor het team en de punten
 function startJury() {
   if ($('#gate') || !ev.hidden) return;
-  const beurt = openShow(), mij = jury = { klaar: false, punt: null };
-  const klaar = () => {
-    if (beurt !== sBeurt || jury !== mij || mij.klaar) return; mij.klaar = true;
-    if (mij.punt) return puntKaart(mij.punt);
-    videoWeg(); $('#show').innerHTML = '<div class="puntkaart jury"><h1>De jury beslist…</h1></div>';
-  };
-  showYt(STRAF, klaar); straks(35000, klaar); // lukt de video niet of duurt een reclame te lang, dan gaat het toch verder
+  const beurt = openShow(), mij = jury = { punt: null };
+  const klaar = () => { if (beurt !== sBeurt || jury !== mij) return; if (mij.punt) puntKaart(mij.punt); else stopShow(); };
+  const viaYt = () => { videoWeg(); showYt(STRAF, klaar); straks(60000, klaar); };
+  const naam = strafBestand(); if (naam) showBestand(naam, klaar, viaYt); else viaYt();
 }
 function startEffect(x) {
   if ($('#gate') || !ev.hidden || !pub.teams?.[x.tid]) return;
-  if (jury && !jury.klaar) { jury.punt = x; return; } // eerst de video uit, dan de kaart
-  if (!jury) openShow();
-  puntKaart(x);
+  if (jury) { jury.punt = x; return; } // eerst de video uit, dan de kaart
+  openShow(); puntKaart(x);
 }
 function showTik() {
   const j = pub.juke?.n || 0, x = pub.effect?.n || 0, s = pub.state?.n || 0, y = pub.jury?.n || 0;
