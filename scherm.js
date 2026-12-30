@@ -188,6 +188,7 @@ function render() {
   // foto bij de vraag: beeldvullend zolang de vraag open staat
   { const fq = ph === 'question' ? pub.q : null, src = fq ? fq.photo || (fq.photoFile && local.get(String(fq.photoFile).toLowerCase())) || '' : '', el = $('#fotogroot');
     if (el.dataset.src !== src) { el.dataset.src = src; el.hidden = !src; el.innerHTML = src ? `<img src="${src}" alt="">` : ''; } }
+  { const z = !!pub.zwart && !pub.karaoke?.on; $('#zwart').hidden = !z; document.body.classList.toggle('zwartbeeld', z); }
   karaoke();
   if (pub.music && pub.music.n !== lastMusic)
  { lastMusic = pub.music.n; music(pub.music); }
@@ -211,7 +212,8 @@ function eindTik() {
   if (evFile !== e.file) { evFile = e.file; evDur = 0; ev.src = videos.get(e.file); ev.load(); }
   const dur = ev.duration; if (!(dur > 0) || !isFinite(dur)) return;
   if (evDur !== dur) { evDur = dur; store.update(`pub/${gid}/eindinfo`, { dur, file: e.file }); }
-  const t = (Date.now() - (e.end - dur * 1000)) / 1000;
+  const nu = Date.now(), proef = e.test && nu < e.test + dur * 1000 + 2000 ? e.test : 0; // proefstart gaat voor, daarna de eigen starttijd, anders eindigen op de eindtijd
+  const t = (nu - (proef || e.start || e.end - dur * 1000)) / 1000;
   if (t < 0 || t >= dur) { weg(); return; }
   if (ev.hidden) { ev.hidden = false; player.pause(); ev.currentTime = t; ev.play().catch(() => {}); }
   else if (!ev.seeking && (ev.paused || Math.abs(ev.currentTime - t) > 0.4)) { ev.currentTime = t; ev.play().catch(() => {}); }
@@ -280,6 +282,7 @@ store.on(`pub/${gid}`,
   const p = n => String(n).padStart(2, '0');
   function tik() {
     let s = Math.floor((doel - Date.now()) / 1000);
+    document.body.classList.toggle('laatste', s <= 900 || !!params.get('groot')); // laatste kwartier: de klok groot in beeld
     if (s <= 0) { el.textContent = 'Gelukkig 2027!'; el.classList.add('klaar'); return; }
     const laatste = s < 86400; s %= 86400; // op de avond zelf tellen alleen uren, minuten en seconden
     const u = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
