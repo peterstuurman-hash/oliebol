@@ -400,7 +400,9 @@ body[data-phase=wrong] #stage, body[data-phase=standings] #stage, body[data-phas
 
 /* YouTube-fragment: boven- en onderrand afgesneden zodat titel en kanaal niet te lezen zijn */
 #video { position: fixed; z-index: 6; left: 50%; top: 52%; transform: translate(-50%, -50%); width: min(74vw, 118vh); aspect-ratio: 16 / 9; overflow: hidden; background: #000; border: 1.2vh solid var(--gold); box-shadow: 0 2vh 5vh #000c, inset 0 0 0 .3vh #7a5a30; pointer-events: none; }
-#video[hidden] { display: none; }
+#video.uit { opacity: 0; } /* niet verbergen: de volgende video staat hier al klaar */
+.ytvak { position: absolute; inset: 0; visibility: hidden; }
+.ytvak.aan { visibility: visible; }
 #video iframe { position: absolute; left: 0; top: -30%; width: 100%; height: 160%; border: 0; pointer-events: none; }
 .music .grow { flex: 1 1 100%; } .music .grow input { width: 100%; }
 #video.geluid { opacity: 0; width: 320px; left: 0; top: 0; transform: none; }
@@ -631,7 +633,7 @@ body.zw .vakwrap .stopstamp::before, body.zw .vakwrap .stopstamp::after { border
 #kvideo { width: 100%; height: 100%; object-fit: contain; transform-origin: center; }
 #kvideo[hidden], #kkies[hidden] { display: none; }
 #kkies { font-size: 4vh; padding: 3vh 5vh; }
-body.kar #strip, body.kar #video, body.kar .fotogroot { visibility: hidden; }
+body.kar .ytvak.aan, body.kar #strip, body.kar #video, body.kar .fotogroot { visibility: hidden; }
 body.kar #stamp { z-index: 7; }
 #kkies { width: auto; justify-self: center; align-self: center; }
 /* karaoke: logo, klok en fles blijven rechtsboven, het kader eronder */
@@ -647,7 +649,7 @@ body.kar #stamp { z-index: 7; }
 /* zwart beeld: alles zwart, alleen logo, fles en klok op hun gewone plek rechtsboven */
 #zwart { position: fixed; inset: 0; z-index: 6; background: #000; }
 #zwart[hidden] { display: none; }
-body.zwartbeeld #strip, body.zwartbeeld #video, body.zwartbeeld .fotogroot { visibility: hidden; }
+body.zwartbeeld .ytvak.aan, body.zwartbeeld #strip, body.zwartbeeld #video, body.zwartbeeld .fotogroot { visibility: hidden; }
 body.zwartbeeld #stamp { z-index: 7; }
 /* laatste half uur voor middernacht: de aftelklok groot in beeld */
 body.laatste #stamp { z-index: 8; }

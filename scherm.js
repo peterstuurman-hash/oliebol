@@ -116,26 +116,50 @@ async function openWacht() {
   } catch { $('#folderinfo').textContent = 'De vorige map is niet gevonden. Kies de map opnieuw.'; }
   startTekst();
 }
-// YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
-let yt = null, ytTick = null, ytApi = null, ytBeurt = 0;
-function stopVideo() { ytBeurt++; clearInterval(ytTick); ytTick = null; try { yt?.destroy(); } catch {} yt = null; $('#video').hidden = true; $('#video').innerHTML = '<div id="ytbox"></div>'; }
+// YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld.
+// De supervisor geeft door welke video's eraan komen (pub.klaar: 'id|start'); die spelers staan dan al geladen klaar.
+let yt = null, ytTick = null, ytApi = null, ytBeurt = 0, ytWil = [];
+const spelers = new Map(); // 'id|start' -> speler
+const ytSleutel = m => `${m.id}|${m.start || 0}`;
+function maakSpeler(key) {
+  if (spelers.has(key)) return spelers.get(key);
+  const [id, start] = key.split('|'), s = { key, id, start: +start || 0, el: document.createElement('div'), p: null, ready: false, begonnen: false, fout: '', m: null };
+  s.el.className = 'ytvak'; s.el.innerHTML = '<div></div>'; $('#video').append(s.el); spelers.set(key, s);
+  loadYt().then(YT => {
+    if (spelers.get(key) !== s) return;
+    s.p = new YT.Player(s.el.firstChild, { videoId: id, width: '100%', height: '100%',
+      playerVars: { autoplay: 0, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start: Math.floor(s.start) },
+      events: { onReady: () => { s.ready = true; if (yt === s) speelNu(s); },
+        onError: e => { const c = e.data; s.fout = c === 101 || c === 150 ? 'Deze YouTube-video mag niet buiten YouTube worden afgespeeld. Kies een andere link of gebruik een mp3.' : c === 100 ? 'Deze YouTube-video bestaat niet meer of is privé.' : c === 2 ? 'De YouTube-link klopt niet.' : `YouTube kan deze video niet afspelen (code ${c}).`; if (yt === s) { const f = s.fout; stopVideo(); melding(f); } },
+        onStateChange: e => { s.el.dataset.staat = e.data; if (yt !== s) { if (e.data === 1) s.p.pauseVideo(); return; } if (e.data === 1) s.begonnen = true; if (e.data === 0) { if (s.m.loop) { s.p.seekTo(s.start, true); s.p.playVideo(); } else stopVideo(); } } } });
+  });
+  return s;
+}
+const speelNu = s => { if (s.m.mute) s.p.mute(); else s.p.unMute(); s.p.playVideo(); }; // niet spoelen: het begin staat al goed, en spoelen tijdens een reclame laat hem hangen
+function weg(s) { spelers.delete(s.key); try { s.p?.destroy(); } catch {} s.el.remove(); }
+function zetKlaar() { for (const key of ytWil) maakSpeler(key); for (const s of [...spelers.values()]) if (s !== yt && !ytWil.includes(s.key)) weg(s); }
+function stopVideo() {
+  ytBeurt++; clearInterval(ytTick); ytTick = null; const s = yt; yt = null; $('#video').classList.add('uit'); if (!s) return;
+  s.el.classList.remove('aan');
+  // meteen weer klaarzetten bij het begin, zodat Opnieuw ook direct start
+  if (ytWil.includes(s.key) && s.ready && !s.fout) { s.begonnen = false; try { s.p.cueVideoById({ videoId: s.id, startSeconds: s.start }); } catch { weg(s); } } else weg(s);
+  zetKlaar();
+}
 function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; s.remove(); melding('YouTube laadt niet. Controleer het internet en druk nog eens op Start fragment.'); }; document.head.append(s); }); }
-async function video(m) {
-  const beurt = ytBeurt, YT = await loadYt(); if (beurt !== ytBeurt) return; // intussen gestopt
-  let begonnen = false; $('#video').hidden = false; $('#video').classList.toggle('geluid', !!m.sound);
-  const start = m.start || 0, end = m.end > start ? m.end : 0;
-  const mine = yt = new YT.Player('ytbox', { videoId: m.id, width: '100%', height: '100%',
-    playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start },
-    events: { onReady: e => { if (m.mute) e.target.mute(); else e.target.unMute(); e.target.playVideo(); }, // niet spoelen: 'start' staat al goed, en spoelen tijdens een reclame laat hem hangen
-      onError: e => { if (yt !== mine) return; const c = e.data; stopVideo(); melding(c === 101 || c === 150 ? 'Deze YouTube-video mag niet buiten YouTube worden afgespeeld. Kies een andere link of gebruik een mp3.' : c === 100 ? 'Deze YouTube-video bestaat niet meer of is privé.' : c === 2 ? 'De YouTube-link klopt niet.' : 'YouTube kan deze video niet afspelen (code ' + c + ').'); },
-      onStateChange: e => { if (e.data === 1) begonnen = true; if (e.data === 0 && yt === mine) { if (m.loop) { mine.seekTo(start, true); mine.playVideo(); } else stopVideo(); } } } });
-  ytTick = setInterval(() => { if (yt !== mine || !end || !mine.getCurrentTime) return; if (mine.getCurrentTime() >= end) { if (m.loop) mine.seekTo(start, true); else stopVideo(); } }, 200);
-  for (const ms of [3000, 7000, 12000]) setTimeout(() => { if (yt === mine && !begonnen) mine.playVideo?.(); }, ms); // blijft hij stilstaan, dan nog een zetje
-  setTimeout(() => { if (yt === mine && !begonnen) melding('YouTube start niet. Controleer het internet op de schermlaptop en druk nog eens op Start fragment.'); }, 25000);
+function video(m) {
+  if (yt && yt.key === ytSleutel(m)) { yt.m = m; if (yt.begonnen) { yt.p.seekTo(yt.start, true); speelNu(yt); } return; } // Opnieuw terwijl hij loopt
+  stopVideo();
+  const s = yt = maakSpeler(ytSleutel(m)), beurt = ytBeurt, end = m.end > s.start ? m.end : 0; s.m = m;
+  if (s.fout) { const f = s.fout; stopVideo(); return melding(f); }
+  $('#video').classList.remove('uit'); $('#video').classList.toggle('geluid', !!m.sound); s.el.classList.add('aan');
+  if (s.ready) speelNu(s);
+  ytTick = setInterval(() => { if (beurt !== ytBeurt || !end || !s.begonnen || !s.p?.getCurrentTime) return; if (s.p.getCurrentTime() >= end) { if (s.m.loop) s.p.seekTo(s.start, true); else stopVideo(); } }, 200);
+  for (const ms of [3000, 7000, 12000]) setTimeout(() => { if (beurt === ytBeurt && !s.begonnen) s.p?.playVideo?.(); }, ms); // blijft hij stilstaan, dan nog een zetje
+  setTimeout(() => { if (beurt === ytBeurt && !s.begonnen) melding('YouTube start niet. Controleer het internet op de schermlaptop en druk nog eens op Start fragment.'); }, 25000);
 }
 function music(m) {
   if (m && m.cmd !== 'stop') stopShow();
-  stopVideo(); melding(''); player.onloadedmetadata = null; // een oude startopdracht mag nooit het volgende nummer starten
+  if (m?.cmd !== 'video') stopVideo(); melding(''); player.onloadedmetadata = null; // een oude startopdracht mag nooit het volgende nummer starten
   if (m?.cmd === 'video') { player.pause(); clip = null; return video(m); }
   if (!m || m.cmd !== 'play') { melding(''); player.pause(); clip = null; return; }
   clip = m;
@@ -145,8 +169,9 @@ function music(m) {
   // staat het bestand al klaar (vooraf geladen of net gespeeld), dan start het meteen
   if (player.src === url && player.readyState >= 1) go(); else { player.onloadedmetadata = go; player.src = url; }
 }
-const melding = t => { $('#melding').textContent = t; $('#melding').hidden = !t; };
-player.addEventListener('error', () => { if (clip) melding(local.size ? `${clip.file} staat niet in de gekozen map (${local.size} bestanden).` : `Geen map met mp3's gekozen. Ververs dit scherm en kies de map; gezocht: ${clip.file}`); });
+const melding = t => { if ($('#melding').textContent === t) return; $('#melding').textContent = t; $('#melding').hidden = !t; if (gid) store.set(`pub/${gid}/meldscherm`, t || null); }; // de supervisor ziet hem ook
+const mistTekst = f => local.has(String(f).toLowerCase()) ? `${f} kan niet worden afgespeeld.` : local.size ? `${f} staat niet in de gekozen map.` : `Op de schermlaptop is geen map gekozen. Ververs het grote scherm en kies de map met muziek en foto's. Gezocht: ${f}`;
+player.addEventListener('error', () => { if (clip) melding(mistTekst(clip.file)); });
 if (!gid) { $('#startbtn').disabled = true; $('#folderinfo').textContent = 'Dit scherm hoort nog bij geen spel. Open het via de supervisor: ☰, Links en toestellen, Groot scherm.'; }
 const restart = () => { if (!clip) return; if (clip.loop) { player.currentTime = clip.start || 0; player.play().catch(() => {}); } else { player.pause(); clip = null; } };
 player.addEventListener('timeupdate', () => { if (clip?.end && player.currentTime >= clip.end) restart(); });
@@ -160,7 +185,10 @@ $('#startbtn').addEventListener('click', () => { if (wachtMap) { openWacht(); re
 const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (all.blij && ok.blij) return all.blij; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
 const face = (tid, seed, mood) => { const src = photoOf(tid, seed, mood); return src ? `<img class="face" src="${src}" alt="">` : `<span class="face none">${OLIEBOL}</span>`; };
 // vijf seconden na STOP valt de vraagtekst over het STOP-bord heen
-const stopRest = () => Math.max(0, 5000 - (Date.now() - (pub.state?.n || 0)));
+// de tijd ligt vast per STOP: anders begint het bord opnieuw zodra er iets anders verandert, zoals bij Antwoordfragment
+let stopN = null, stopTijd = 0;
+const stopRest = () => stopTijd;
+function stopKlok() { const n = pub.state?.n || 0; if (n !== stopN) { stopTijd = stopN === null ? Math.min(5000, Math.max(0, 5000 - (Date.now() - n))) : 5000; stopN = n; } }
 const qhead = q => `<div class="qmeta">Ronde ${q.round} <i>·</i> Vraag ${q.nr}</div>`;
 
 // wand der schande: de verdrietige foto krijgt elke keer een ander absurd effect
@@ -250,11 +278,11 @@ function trackAlive() {
 const isAlive = tid => params.get('sb') ? tid !== 't4' : Date.now() - (seen[tid] || 0) < 12000;
 setInterval(() => setHtml(strip, stripHtml()), 2000);
 
-let lastPhase = null, lastMusic = null;
+let lastPhase = null, lastMusic = null, fotoMist = '';
 function render() {
   const ph = pub.state?.phase || 'lobby';
   document.body.dataset.phase = ph;
-  trackAlive();
+  trackAlive(); stopKlok();
   setHtml(stage, view()); setHtml(strip, stripHtml());
   if (ph !== lastPhase) {
     if (ph === 'drum') startDrum(); else if (lastPhase === 'drum') stopDrum();
@@ -268,7 +296,11 @@ function render() {
   karaoke(); showTik();
   // na verversen speelt een oude opdracht niet opnieuw; alleen een nieuwe tik start iets
   const mn = pub.music?.n || 0;
-  if (lastMusic === null) lastMusic = mn; else if (mn !== lastMusic) { lastMusic = mn; music(pub.music); }
+  if (lastMusic === null) { lastMusic = mn; if (pub.meldscherm) store.set(`pub/${gid}/meldscherm`, null); } else if (mn !== lastMusic) { lastMusic = mn; music(pub.music); }
+  // foto gestart maar niet gevonden: zeg het, in plaats van stil niets tonen
+  { const fq = ph === 'question' && pub.q?.fotoAan ? pub.q : null, mist = fq?.photoFile && !fq.photo && !local.get(String(fq.photoFile).toLowerCase()) ? mistTekst(fq.photoFile) : '';
+    if (mist !== fotoMist) { fotoMist = mist; if (mist) melding(mist); } }
+  { const wil = String(pub.klaar || '').split(' ').filter(Boolean); if (wil.join(' ') !== ytWil.join(' ')) { ytWil = wil; zetKlaar(); } }
   // zet de mp3 van deze vraag alvast klaar, zodat Speel zonder wachten start
   const pre = pub.q?.pre || [], wil = ph === 'question' ? pre[0] : ph === 'closed' || ph === 'answer' ? pre[1] ?? pre[0] : null;
   if (wil && player.paused && lastPre !== pub.q.id + ':' + wil) { lastPre = pub.q.id + ':' + wil; const u = opHash.get(wil); if (u && player.src !== u) { clip = null; player.onloadedmetadata = null; player.src = u; player.load(); } }

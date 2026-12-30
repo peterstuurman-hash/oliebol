@@ -360,10 +360,11 @@ function gameHtml() {
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
   const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn || rondesHtml(next, roundShown);
   const loopt = !!pub.q?.fotoAan || ['play', 'video'].includes(pub.music?.cmd);
+  const mis = pub.meldscherm ? `<p class="devstate warn">Het grote scherm meldt: ${esc(pub.meldscherm)}</p>` : '';
   const speel = q => !(q.music || q.video || q.photo || q.photoFile) ? '' : loopt
-    ? '<div class="row speel"><button data-act="fragaan">↻ Opnieuw</button><button data-act="fraguit">■ Fragment uit</button></div>'
+    ? '<div class="row speel"><button data-act="fragaan">↻ Opnieuw</button><button data-act="fraguit">■ Fragment uit</button></div>' + mis
     : '<div class="row speel"><button class="go" data-act="fragaan">▶ Start fragment</button></div>';
-  const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Muziek uit</button></div>` : '';
+  const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Muziek uit</button></div>` + mis : '';
   // alles om de vraag in te stellen zit dicht, onderaan; bij de volgende vraag staat het vanzelf weer dicht
   const instellen = q => `<button class="ghost wide meerknop" data-act="meer">${st.meer === q.id ? '▴ Sluiten' : '▾ Antwoord en instellingen'}</button>${st.meer === q.id ? `<section class="card meer">
       ${antw(q)}
@@ -529,8 +530,18 @@ function menuHtml() {
     <p class="hint">versie ${new URL(import.meta.url).searchParams.get('v') || 'onbekend'}</p>`;
 }
 
+// geef het scherm door welke YouTube-video's eraan komen, dan staan ze al geladen klaar
+function klaarzetten() {
+  if (!st.pub.meta?.started || !questions().length) return;
+  const ph = st.pub.state?.phase || 'lobby', cur = st.sec.questions?.[st.pub.q?.id], next = nextQ(), lijst = [];
+  if (cur && ph === 'question') lijst.push(musicCmd(cur, 'frag'), musicCmd(cur, 'na'));
+  else { if (cur && ['closed', 'answer', 'wrong'].includes(ph)) lijst.push(musicCmd(cur, 'na')); if (next && next.id !== cur?.id || next && !['closed'].includes(ph)) lijst.push(musicCmd(next, 'frag')); }
+  const wil = [...new Set(lijst.filter(m => m?.cmd === 'video').map(m => `${m.id}|${m.start || 0}`))].join(' ');
+  if (wil !== (st.pub.klaar || '')) store.set(`${P}/klaar`, wil || null);
+}
 let pending = false;
 function render() {
+  klaarzetten();
   setHtml($('#balk'), balkHtml());
   const a = document.activeElement;
   if (a && app.contains(a) && a.matches('input:not([type=file]):not([type=checkbox])')) { pending = true; vulBinnen(); return; }
