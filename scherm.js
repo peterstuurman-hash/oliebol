@@ -217,6 +217,7 @@ function karaoke() {
   if (!aan) { if (kStream) { kStream.getTracks().forEach(t => t.stop()); kStream = null; $('#kvideo').srcObject = null; } return; }
   $('#kkies').hidden = !!kStream; $('#kvideo').hidden = !kStream;
   $('#kvideo').style.transform = `translate(${k.x || 0}%, ${k.y || 0}%) scale(${k.zoom || 1})`;
+  $('#kvideo').style.filter = k.kleur ? '' : `grayscale(1) contrast(${k.contrast || 3})`;
 }
 $('#kkies').addEventListener('click', kiesVenster);
 

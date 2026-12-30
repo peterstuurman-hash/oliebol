@@ -409,7 +409,8 @@ function karaokeHtml() {
     <p class="qmeta">Uitsnede: ${Math.round(z * 100)}%</p>
     <div class="row"><button data-act="kzoom" data-d="-0.1">− Kleiner</button><button data-act="kzoom" data-d="0.1">+ Groter</button></div>
     <div class="row"><button data-act="kschuif" data-x="5">←</button><button data-act="kschuif" data-y="5">↑</button><button data-act="kschuif" data-y="-5">↓</button><button data-act="kschuif" data-x="-5">→</button></div>
-    <button class="ghost wide" data-act="kreset">Hele venster tonen</button></section>
+    <button class="ghost wide" data-act="kreset">Hele venster tonen</button>
+    <div class="row"><button data-act="kkleur">${k.kleur ? 'Maak zwart-wit' : 'Toon Spotify-kleuren'}</button>${k.kleur ? '' : '<button data-act="kcontrast" data-d="-0.5">Zachter</button><button data-act="kcontrast" data-d="0.5">Harder</button>'}</div></section>
     <button class="big" data-act="karaoke" data-on="">■ Stop karaoke</button>`;
 }
 function statusText() {
@@ -498,6 +499,8 @@ const acts = {
   kzoom(d) { const z = Math.min(4, Math.max(1, Math.round(((st.pub.karaoke?.zoom || 1) + +d.d) * 10) / 10)); store.update(`${P}/karaoke`, { zoom: z }); },
   kschuif(d) { const k = st.pub.karaoke || {}, b = v => Math.max(-60, Math.min(60, v)); store.update(`${P}/karaoke`, { x: b((k.x || 0) + (+d.x || 0)), y: b((k.y || 0) + (+d.y || 0)) }); },
   kreset() { store.update(`${P}/karaoke`, { zoom: 1, x: 0, y: 0 }); },
+  kkleur() { store.update(`${P}/karaoke`, { kleur: !st.pub.karaoke?.kleur }); },
+  kcontrast(d) { store.update(`${P}/karaoke`, { contrast: Math.min(8, Math.max(1, (st.pub.karaoke?.contrast || 3) + +d.d)) }); },
   async restart() {
     if (!confirm('Spel opnieuw starten? Alle antwoorden, punten en de stand worden gewist. Teams, foto\'s en vragen blijven staan.')) return;
     for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown', 'karaoke']) await store.set(`${P}/${k}`, null);
