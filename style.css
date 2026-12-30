@@ -654,8 +654,10 @@ body.zwartbeeld #stamp { z-index: 7; }
 /* laatste half uur voor middernacht: de aftelklok groot in beeld */
 body.laatste #stamp { z-index: 8; }
 body.laatste:not(.zwartbeeld):not(:has(#eindvideo:not([hidden]))) #stamp #klok { position: fixed; left: 0; right: 0; top: 2.5vh; bottom: auto; margin: 0 auto; width: fit-content; font-size: 12vh; border: 0; padding: 0; text-shadow: 0 0 2vh #000, 0 0 4vh #000; }
-/* bij zwart beeld staat de klok vanaf 23:30 groot in het hart van het scherm, met logo en fles erboven */
-body.laatste.zwartbeeld #stamp { left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: fit-content; height: fit-content; scale: 3.6; translate: 0 -19vh; }
+/* bij zwart beeld staat de klok vanaf 23:30 groot in beeld: de cijfers horizontaal in het midden en verticaal op 40% van boven, met logo en fles erboven.
+   bottom = 60vh min de halve cijferhoogte (5.2vh x 2.9 / 2) */
+body.laatste.zwartbeeld #stamp { left: 0; right: 0; top: auto; bottom: 52.46vh; margin: 0 auto; width: fit-content; height: fit-content; transform-origin: 50% 100%; scale: 2.9; }
+body.laatste.zwartbeeld:not(:has(#eindvideo:not([hidden]))) #stamp #klok { font-size: 5.2vh; padding-left: .06em; }
 /* aftelvideo: logo, fles en klok klein rechtsboven over de video heen, net als bij het spel */
 body:has(#eindvideo:not([hidden])) #stamp { z-index: 31; scale: none; translate: none; left: auto; right: 2.2vw; top: 2vh; bottom: auto; margin: 0; }
 body:has(#eindvideo:not([hidden])) #stamp { opacity: 1; }
