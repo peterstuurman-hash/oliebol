@@ -195,6 +195,10 @@ function render() {
   if (wil && player.paused && lastPre !== pub.q.id + ':' + wil) { lastPre = pub.q.id + ':' + wil; const u = opHash.get(wil); if (u && player.src !== u) { clip = null; player.src = u; player.load(); } }
 }
 
+// het kieslijstje van de browser haalt het scherm uit volledig beeld: zet het terug, anders bij de eerstvolgende klik
+const volBeeld = () => { if (!document.fullscreenElement && !$('#gate')) document.documentElement.requestFullscreen?.().catch(() => {}); };
+document.addEventListener('click', volBeeld);
+
 // ---------- karaoke: het scherm neemt een venster van deze laptop over (bijv. Spotify met songtekst) ----------
 let kStream = null;
 async function kiesVenster() {
@@ -209,6 +213,7 @@ async function kiesVenster() {
     kStream = s; s.getVideoTracks()[0].addEventListener('ended', () => { if (kStream === s) { kStream = null; karaoke(); } });
     const v = $('#kvideo'); v.srcObject = s; v.play().catch(() => {});
   } catch { /* geen venster gekozen */ }
+  volBeeld();
   karaoke();
 }
 function karaoke() {
