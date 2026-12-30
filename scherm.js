@@ -200,7 +200,7 @@ const volBeeld = () => { if (!document.fullscreenElement && !$('#gate')) documen
 document.addEventListener('click', volBeeld);
 
 // ---------- karaoke: het scherm neemt een venster van deze laptop over (bijv. Spotify met songtekst) ----------
-let kStream = null;
+let kStream = null, kAan = false;
 async function kiesVenster() {
   try {
     // de kwis blijft vooraan: de browser springt na het kiezen niet naar het gedeelde tabblad of venster
@@ -219,7 +219,10 @@ async function kiesVenster() {
 function karaoke() {
   const k = pub.karaoke, el = $('#karaoke'), aan = !!k?.on;
   el.hidden = !aan; document.body.classList.toggle('kar', aan);
+  const net = aan && !kAan; kAan = aan;
   if (!aan) return; // het gekozen venster blijft gekoppeld, zodat je kunt wisselen tussen kwis en karaoke
+  // een verborgen video staat stil: koppel het beeld opnieuw zodra karaoke weer aan gaat
+  if (kStream && (net || $('#kvideo').paused)) { const v = $('#kvideo'); if (net) { v.srcObject = null; v.srcObject = kStream; } v.play().catch(() => {}); }
   $('#kkies').hidden = !!kStream; $('#kvideo').hidden = !kStream;
   $('#kvideo').style.transform = `translate(${k.x || 0}%, ${k.y || 0}%) scale(${k.zoom || 1})`;
   $('#kvideo').style.filter = k.kleur ? '' : `grayscale(1) contrast(${k.contrast || 3})`;
