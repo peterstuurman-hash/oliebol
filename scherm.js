@@ -267,17 +267,18 @@ function showTik() {
   if (x !== lastEffect) { lastEffect = x; if (pub.effect) startEffect(pub.effect); }
 }
 
-// ---------- aftelvideo: start vanzelf en eindigt precies op het ingestelde moment ----------
+// ---------- aftelvideo: start vanzelf op de ingestelde starttijd en speelt helemaal uit ----------
 const ev = $('#eindvideo'); let evFile = '', evDur = 0;
 function meldVideos() { if (gid) store.update(`pub/${gid}/eindinfo`, { videos: [...videos.keys()].join('|'), n: Date.now() }); }
 function eindTik() {
   const e = pub.eind, weg = () => { if (!ev.hidden) { ev.pause(); ev.hidden = true; } };
-  if (!e?.on || !e.file || !videos.has(e.file)) { weg(); return; }
+  if (!e?.file || !videos.has(e.file)) { weg(); return; }
   if (evFile !== e.file) { evFile = e.file; evDur = 0; ev.src = videos.get(e.file); ev.load(); }
   const dur = ev.duration; if (!(dur > 0) || !isFinite(dur)) return;
   if (evDur !== dur) { evDur = dur; store.update(`pub/${gid}/eindinfo`, { dur, file: e.file }); }
-  const nu = Date.now(), proef = e.test && nu < e.test + dur * 1000 + 2000 ? e.test : 0; // proefstart gaat voor, daarna de eigen starttijd, anders eindigen op de eindtijd
-  const t = (nu - (proef || e.start || e.end - dur * 1000)) / 1000;
+  const nu = Date.now(), proef = e.test && nu < e.test + dur * 1000 ? e.test : 0, begin = proef || (e.on && e.start) || 0; // een test gaat voor
+  if (!begin) { weg(); return; }
+  const t = (nu - begin) / 1000;
   if (t < 0 || t >= dur) { weg(); return; }
   if (ev.hidden) { stopShow(); stopVideo(); ev.hidden = false; player.pause(); ev.currentTime = t; ev.play().catch(() => {}); }
   else if (!ev.seeking && (ev.paused || Math.abs(ev.currentTime - t) > 0.4)) { ev.currentTime = t; ev.play().catch(() => {}); }

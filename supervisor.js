@@ -433,22 +433,18 @@ function pageHtml() {
   const [, , teamsSec, vragenSec, resetSec] = setupHtml().split(/(?=<section class="card">)/);
   return st.tab === 'vragen' ? vragenHtml() + (st.edit ? '' : resetSec) : teamsSec;
 }
-const EIND = new Date(2026, 11, 31, 23, 59, 59).getTime();
 function eindHtml() {
   const e = st.pub.eind || {}, i = st.pub.eindinfo || {}, vids = String(i.videos || '').split('|').filter(Boolean);
-  const end = e.end || EIND, dur = e.file && i.file === e.file ? +i.dur || 0 : 0, start = e.start || (dur ? end - dur * 1000 : 0);
+  const dur = e.file && i.file === e.file ? +i.dur || 0 : 0, test = e.test && Date.now() < e.test + (dur || 600) * 1000;
   const lokaal = t => { const d = new Date(t), p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
   const kl = t => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const ms = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
   return `<section class="card"><h2>Aftelvideo</h2>
-    <p class="hint">De video start vanzelf op het scherm en eindigt precies op de eindtijd. Zet de video in dezelfde map als de muziek en kies die map op het scherm.</p>
+    <p class="hint">De video start vanzelf op jouw starttijd en speelt helemaal uit. Zet de video in dezelfde map als de muziek en kies die map op het scherm.</p>
     ${vids.length ? vids.map(v => `<button class="wide ${e.file === v ? 'go' : 'ghost'}" data-act="eindkies" data-f="${esc(v)}">${e.file === v ? '✓ ' : ''}${esc(v)}</button>`).join('') : '<p class="devstate warn">Het scherm heeft nog geen video in de gekozen map gevonden.</p>'}
-    ${e.file ? `<p class="qmeta">Start: ${start ? kl(start) : 'nog onbekend'}${dur && start ? ` · eindigt ${kl(start + dur * 1000)}` : ''}</p>${dur ? `<p class="qmeta">De video duurt ${ms(dur)}</p>` : '<p class="hint">Het scherm heeft de lengte van de video nog niet doorgegeven.</p>'}
-      <label class="veld">Eigen starttijd<input id="eindstart" type="datetime-local" step="1" value="${e.start ? lokaal(e.start) : ''}"></label>
-      <p class="hint">${e.start ? 'Je hebt zelf een starttijd ingesteld.' : 'Geen eigen starttijd: de video start vanzelf zo dat hij op 31-12-2026 om 23:59:59 eindigt.'}</p>
-      ${e.start ? '<button class="ghost wide" data-act="eindecht">Terug naar automatisch (eindigt 23:59:59)</button>' : ''}` : ''}
-    ${dur ? '<button class="ghost wide" data-act="eindtest">Test: start over 10 seconden</button>' : ''}</section>
-    ${e.file ? `<button class="big ${e.on ? '' : 'go'}" data-act="eindaan">${e.on ? '■ Aftelvideo uitzetten' : '▶ Aftelvideo klaarzetten'}</button>` : ''}`;
+    ${e.file ? `<label class="veld">Starttijd<input id="eindstart" type="datetime-local" step="1" value="${e.start ? lokaal(e.start) : ''}"></label>
+      ${e.start ? `<p class="qmeta">${e.on ? 'Start' : 'Staat nog uit · start'} ${kl(e.start)}${dur ? ` · duurt ${mmss(dur)}` : ''}</p>` : '<p class="devstate warn">Vul een starttijd in. Zonder starttijd start de video niet.</p>'}
+      ${test ? '<button class="wide" data-act="eindteststop">■ Stop test</button>' : '<button class="ghost wide" data-act="eindtest">Test: start over 10 seconden</button>'}` : ''}</section>
+    ${e.file ? `<button class="big ${e.on ? '' : 'go'}" data-act="eindaan" ${e.on || e.start ? '' : 'disabled'}>${e.on ? '■ Aftelvideo uitzetten' : '▶ Aftelvideo klaarzetten'}</button>` : ''}`;
 }
 function karaokeHtml() {
   const k = st.pub.karaoke || {}, z = k.zoom || 1;
@@ -594,10 +590,10 @@ const acts = {
     for (const id of ['#jlink', '#jtitel', '#jstart', '#jeind']) if ($(id)) $(id).value = '';
     toast('Clip toegevoegd');
   },
-  eindkies(d) { store.update(`${P}/eind`, { file: d.f, end: st.pub.eind?.end || EIND }); },
-  eindaan() { const e = st.pub.eind || {}; store.update(`${P}/eind`, { on: !e.on, end: e.end || EIND }); },
-  eindecht() { store.update(`${P}/eind`, { end: EIND, start: null }); },
-  eindtest() { store.update(`${P}/eind`, { on: true, end: st.pub.eind?.end || EIND, test: Date.now() + 10000 }); },
+  eindkies(d) { store.update(`${P}/eind`, { file: d.f }); },
+  eindaan() { const e = st.pub.eind || {}; if (e.on || e.start) store.update(`${P}/eind`, { on: !e.on, test: null }); },
+  eindtest() { store.update(`${P}/eind`, { test: Date.now() + 10000 }); },
+  eindteststop() { store.update(`${P}/eind`, { test: null }); },
   kreset() { store.update(`${P}/karaoke`, { zoom: 1, x: 0, y: 0 }); },
   kkleur() { store.update(`${P}/karaoke`, { kleur: !st.pub.karaoke?.kleur }); },
   kcontrast(d) { store.update(`${P}/karaoke`, { contrast: Math.min(8, Math.max(1, (st.pub.karaoke?.contrast || 3) + +d.d)) }); },
@@ -703,7 +699,7 @@ document.addEventListener('click', e => {
 
 app.addEventListener('change', async e => {
   const t = e.target;
-  if (t.id === 'eindstart') { const tijd = t.value ? new Date(t.value).getTime() : null; store.update(`${P}/eind`, { start: tijd || null, end: st.pub.eind?.end || EIND }); return; }
+  if (t.id === 'eindstart') { const tijd = t.value ? new Date(t.value).getTime() : null; store.update(`${P}/eind`, tijd ? { start: tijd } : { start: null, on: false }); return; }
   if (t.dataset.e) {
     const id = t.dataset.id, f = t.dataset.e, q = st.sec.questions?.[id]; if (!q) return;
     const tijd = v => { const s = secs(v); return s == null || s < 0 ? null : s; };
