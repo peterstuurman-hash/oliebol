@@ -82,7 +82,7 @@ player.addEventListener('timeupdate', () => { if (clip?.end && player.currentTim
 player.addEventListener('ended', restart);
 
 loadYt(); // alvast klaarzetten, dan hapert de eerste YouTube-vraag niet
-$('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remove(); document.documentElement.requestFullscreen?.().catch(() => {}); });
+$('#startbtn').addEventListener('click', () => { ctx().resume(); $('#gate').remove(); if (!params.get('venster')) document.documentElement.requestFullscreen?.().catch(() => {}); });
 
 /* ---------- beeld ---------- */
 const photoOf = (tid, seed, mood) => { const all = pub.photos?.[tid] || {}; const ok = pub.photook?.[tid] || {}; if (all.blij && ok.blij) return all.blij; const p = Object.entries(all).filter(([k]) => !['blij', 'sip', 'boos'].includes(k) || ok[k]).map(([, v]) => v); return p.length ? p[hash(seed + tid) % p.length] : null; };
@@ -197,7 +197,8 @@ function render() {
 }
 
 // het kieslijstje van de browser haalt het scherm uit volledig beeld: zet het terug, anders bij de eerstvolgende klik
-const volBeeld = () => { if (!document.fullscreenElement && !$('#gate')) document.documentElement.requestFullscreen?.().catch(() => {}); };
+const inVenster = !!params.get('venster'); // gewoon venster dat van buitenaf over de schermrand wordt geschoven (deelbalk uit beeld)
+const volBeeld = () => { if (!inVenster && !document.fullscreenElement && !$('#gate')) document.documentElement.requestFullscreen?.().catch(() => {}); };
 document.addEventListener('click', e => { if (!kBezig && !e.target.closest('#kkies, #kvoor')) volBeeld(); }); // niet tijdens het kieslijstje: dat kan dan vastlopen
 let kBezig = false;
 
@@ -235,7 +236,7 @@ async function kiesVenster() {
   } catch { /* geen venster gekozen */ }
   kBezig = false;
   volBeeld();
-  $('#kvol').hidden = !kStream || !!document.fullscreenElement || !!$('#gate');
+  $('#kvol').hidden = inVenster || !kStream || !!document.fullscreenElement || !!$('#gate');
   karaoke();
 }
 function karaoke() {
@@ -257,7 +258,7 @@ $('#kvideo').requestVideoFrameCallback?.(kTel);
 setInterval(() => {
   const v = $('#kvideo'); if (!kStream) return;
   const tr = kStream.getVideoTracks()[0];
-  if (gid && Date.now() - kMeld > 3000) { kMeld = Date.now(); const s = tr?.getSettings?.() || {}; store.set(`pub/${gid}/karinfo`, { n: kMeld, beelden: kAantal, sinds: Math.round((kMeld - kFrame) / 100) / 10, stil: !!tr?.muted, staat: tr?.readyState || '', pauze: v.paused, breed: v.videoWidth, soort: s.displaySurface || '', naam: tr?.label || '', zichtbaar: document.visibilityState, aan: kAan, vol: !!document.fullscreenElement, t: Math.round(v.currentTime) }); }
+  if (gid && Date.now() - kMeld > 3000) { kMeld = Date.now(); const s = tr?.getSettings?.() || {}; store.set(`pub/${gid}/karinfo`, { n: kMeld, beelden: kAantal, sinds: Math.round((kMeld - kFrame) / 100) / 10, stil: !!tr?.muted, staat: tr?.readyState || '', pauze: v.paused, breed: v.videoWidth, soort: s.displaySurface || '', naam: tr?.label || '', zichtbaar: document.visibilityState, aan: kAan, vol: !!document.fullscreenElement, rand: Math.round((outerHeight - innerHeight) * devicePixelRatio), zij: Math.round((outerWidth - innerWidth) * devicePixelRatio), binnen: Math.round(innerHeight * devicePixelRatio), binnenb: Math.round(innerWidth * devicePixelRatio), scherm: Math.round(screen.height * devicePixelRatio), schermb: Math.round(screen.width * devicePixelRatio), t: Math.round(v.currentTime) }); }
   if (!tr || tr.readyState === 'ended') { kStream = null; karaoke(); return; } // delen gestopt: de kiesknop komt terug
   if (!v.srcObject) v.srcObject = kStream;
   if (v.paused) v.play().catch(() => {});
@@ -265,7 +266,7 @@ setInterval(() => {
 }, 1000);
 
 $('#kvol').addEventListener('click', () => { $('#kvol').hidden = true; });
-document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) $('#kvol').hidden = true; else if (kStream && !$('#gate')) $('#kvol').hidden = false; });
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) $('#kvol').hidden = true; else if (kStream && !inVenster && !$('#gate')) $('#kvol').hidden = false; });
 $('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Spotify gekozen ✓' : '🎤 Kies alvast Spotify voor karaoke'; });
 
 store.on(`pub/${gid}`,
