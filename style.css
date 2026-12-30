@@ -629,3 +629,5 @@ body.kar #stamp { z-index: 7; }
 /* aftelvideo: beeldvullend over alles heen */
 #eindvideo { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #000; z-index: 30; }
 #eindvideo[hidden] { display: none; }
+/* karaoke uit: het beeld blijft onzichtbaar meelopen, zodat het niet stilvalt */
+#karaoke[hidden] { display: grid; visibility: hidden; pointer-events: none; }
