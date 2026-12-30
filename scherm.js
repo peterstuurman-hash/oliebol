@@ -39,14 +39,15 @@ function rankSound(final) {
 }
 
 /* ---------- muziek ---------- */
-const local = new Map(), opHash = new Map();
+const local = new Map(), opHash = new Map(); const videos = new Map();
 let clip = null, lastPre = '';
 $('#folder').addEventListener('change', e => {
   let fotos = 0;
-  for (const f of e.target.files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) { const u = URL.createObjectURL(f); local.set(f.name.toLowerCase(), u); opHash.set(hash(f.name.toLowerCase()), u); } else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } }
+  for (const f of e.target.files) { if (/\.(mp3|m4a|wav|ogg)$/i.test(f.name)) { const u = URL.createObjectURL(f); local.set(f.name.toLowerCase(), u); opHash.set(hash(f.name.toLowerCase()), u); } else if (/\.(jpe?g|png|webp|gif)$/i.test(f.name)) { local.set(f.name.toLowerCase(), URL.createObjectURL(f)); fotos++; } else if (/\.(mp4|webm|mov|m4v)$/i.test(f.name)) videos.set(f.name, URL.createObjectURL(f)); }
   const muziek = local.size - fotos;
   const map = (e.target.files[0]?.webkitRelativePath || '').split('/')[0];
-  $('#folderinfo').textContent = local.size ? `Gekozen map: ${map || '(onbekend)'} · ${muziek} muziekbestanden${fotos ? ` · ${fotos} foto's` : ''}` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
+  $('#folderinfo').textContent = local.size || videos.size ? `Gekozen map: ${map || '(onbekend)'} · ${muziek} muziekbestanden${fotos ? ` · ${fotos} foto's` : ''}${videos.size ? ` · ${videos.size} video${videos.size > 1 ? "'s" : ''}` : ''}` : `In de map ${map || ''} staan geen muziekbestanden. Kies een andere map.`;
+  meldVideos();
 });
 // YouTube-fragment: speelt van start tot eind, zonder titel of bediening in beeld
 let yt = null, ytTick = null, ytApi = null;
@@ -198,6 +199,22 @@ function render() {
 // het kieslijstje van de browser haalt het scherm uit volledig beeld: zet het terug, anders bij de eerstvolgende klik
 const volBeeld = () => { if (!document.fullscreenElement && !$('#gate')) document.documentElement.requestFullscreen?.().catch(() => {}); };
 document.addEventListener('click', volBeeld);
+
+// ---------- aftelvideo: start vanzelf en eindigt precies op het ingestelde moment ----------
+const ev = $('#eindvideo'); let evFile = '', evDur = 0;
+function meldVideos() { if (gid) store.update(`pub/${gid}/eindinfo`, { videos: [...videos.keys()].join('|'), n: Date.now() }); }
+function eindTik() {
+  const e = pub.eind, weg = () => { if (!ev.hidden) { ev.pause(); ev.hidden = true; } };
+  if (!e?.on || !e.file || !videos.has(e.file)) { weg(); return; }
+  if (evFile !== e.file) { evFile = e.file; evDur = 0; ev.src = videos.get(e.file); ev.load(); }
+  const dur = ev.duration; if (!(dur > 0) || !isFinite(dur)) return;
+  if (evDur !== dur) { evDur = dur; store.update(`pub/${gid}/eindinfo`, { dur, file: e.file }); }
+  const t = (Date.now() - (e.end - dur * 1000)) / 1000;
+  if (t < 0 || t >= dur) { weg(); return; }
+  if (ev.hidden) { ev.hidden = false; player.pause(); ev.currentTime = t; ev.play().catch(() => {}); }
+  else if (!ev.seeking && (ev.paused || Math.abs(ev.currentTime - t) > 0.4)) { ev.currentTime = t; ev.play().catch(() => {}); }
+}
+setInterval(eindTik, 200);
 
 // ---------- karaoke: het scherm neemt een venster van deze laptop over (bijv. Spotify met songtekst) ----------
 let kStream = null, kAan = false;

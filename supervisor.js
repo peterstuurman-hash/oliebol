@@ -396,8 +396,23 @@ function pageHtml() {
   if (st.tab === 'stand') return standHtml();
   if (st.tab === 'links') return linksHtml();
   if (st.tab === 'karaoke') return karaokeHtml();
+  if (st.tab === 'eind') return eindHtml();
   const [, , teamsSec, vragenSec, resetSec] = setupHtml().split(/(?=<section class="card">)/);
   return st.tab === 'vragen' ? vragenHtml() + (st.edit ? '' : resetSec) : teamsSec;
+}
+const EIND = new Date(2026, 11, 31, 23, 59, 59).getTime();
+function eindHtml() {
+  const e = st.pub.eind || {}, i = st.pub.eindinfo || {}, vids = String(i.videos || '').split('|').filter(Boolean);
+  const end = e.end || EIND, dur = e.file && i.file === e.file ? +i.dur || 0 : 0;
+  const kl = t => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const ms = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  return `<section class="card"><h2>Aftelvideo</h2>
+    <p class="hint">De video start vanzelf op het scherm en eindigt precies op de eindtijd. Zet de video in dezelfde map als de muziek en kies die map op het scherm.</p>
+    ${vids.length ? vids.map(v => `<button class="wide ${e.file === v ? 'go' : 'ghost'}" data-act="eindkies" data-f="${esc(v)}">${e.file === v ? '✓ ' : ''}${esc(v)}</button>`).join('') : '<p class="devstate warn">Het scherm heeft nog geen video in de gekozen map gevonden.</p>'}
+    ${e.file ? `<p class="qmeta">Eindigt: ${kl(end)}</p>${dur ? `<p class="qmeta">Duurt ${ms(dur)} · start ${kl(end - dur * 1000)}</p>` : '<p class="hint">Het scherm heeft de lengte van de video nog niet doorgegeven.</p>'}` : ''}
+    ${end !== EIND ? '<p class="devstate warn">Let op: dit is een testtijd, niet 31-12 om 23:59:59.</p><button class="wide" data-act="eindecht">Zet terug op 31-12-2026 23:59:59</button>' : ''}
+    ${dur ? '<button class="ghost wide" data-act="eindtest">Test: start over 10 seconden</button>' : ''}</section>
+    ${e.file ? `<button class="big ${e.on ? '' : 'go'}" data-act="eindaan">${e.on ? '■ Aftelvideo uitzetten' : '▶ Aftelvideo klaarzetten'}</button>` : ''}`;
 }
 function karaokeHtml() {
   const k = st.pub.karaoke || {}, z = k.zoom || 1;
@@ -415,7 +430,7 @@ function karaokeHtml() {
 }
 function statusText() {
   const { pub } = st, ph = pub.state?.phase || 'lobby', q = pub.q;
-  if (st.tab !== 'game') return { teams: 'Teams', vragen: 'Vragen', links: 'Links', stand: 'Stand', karaoke: 'Karaoke' }[st.tab] || '';
+  if (st.tab !== 'game') return { teams: 'Teams', vragen: 'Vragen', links: 'Links', stand: 'Stand', karaoke: 'Karaoke', eind: 'Aftelvideo' }[st.tab] || '';
   if (!pub.meta?.started) return 'Voor de start';
   if (ph === 'round') return `Ronde ${pub.state.round}`;
   if (ph === 'drum' || ph === 'standings') return 'Stand';
@@ -425,7 +440,7 @@ function statusText() {
 function menuHtml() {
   const ph = st.pub.state?.phase, terug = st.pub.meta?.started && !st.sec.hold && !st.view && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
   const item = (tab, label) => `<button data-tab="${tab}" class="${st.tab === tab ? 'on' : ''}">${label}</button>`;
-  return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('karaoke', '🎤 Karaoke')}
+  return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('karaoke', '🎤 Karaoke')}${item('eind', '🎬 Aftelvideo')}
     ${st.pub.meta?.started ? '<button class="menuback" data-act="restart">↺ Start spel opnieuw</button>' : ''}
     ${terug ? '<button data-act="back" class="menuback">↩ Eén stap terug</button>' : ''}
     ${!st.pub.meta?.started && teams().length && questions().length ? '<button data-act="forcestart" class="menuback">Noodstart zonder foto\'s</button>' : ''}`;
@@ -498,6 +513,10 @@ const acts = {
   karaoke(d) { if (d.on) store.set(`${P}/music`, stopMusic()); store.set(`${P}/karaoke`, d.on ? { on: true, zoom: st.pub.karaoke?.zoom || 1, x: st.pub.karaoke?.x || 0, y: st.pub.karaoke?.y || 0 } : { ...(st.pub.karaoke || {}), on: false }); },
   kzoom(d) { const z = Math.min(4, Math.max(1, Math.round(((st.pub.karaoke?.zoom || 1) + +d.d) * 10) / 10)); store.update(`${P}/karaoke`, { zoom: z }); },
   kschuif(d) { const k = st.pub.karaoke || {}, b = v => Math.max(-60, Math.min(60, v)); store.update(`${P}/karaoke`, { x: b((k.x || 0) + (+d.x || 0)), y: b((k.y || 0) + (+d.y || 0)) }); },
+  eindkies(d) { store.update(`${P}/eind`, { file: d.f, end: st.pub.eind?.end || EIND }); },
+  eindaan() { const e = st.pub.eind || {}; store.update(`${P}/eind`, { on: !e.on, end: e.end || EIND }); },
+  eindecht() { store.update(`${P}/eind`, { end: EIND }); },
+  eindtest() { const d = +st.pub.eindinfo?.dur || 0; if (d) store.update(`${P}/eind`, { on: true, end: Date.now() + d * 1000 + 10000 }); },
   kreset() { store.update(`${P}/karaoke`, { zoom: 1, x: 0, y: 0 }); },
   kkleur() { store.update(`${P}/karaoke`, { kleur: !st.pub.karaoke?.kleur }); },
   kcontrast(d) { store.update(`${P}/karaoke`, { contrast: Math.min(8, Math.max(1, (st.pub.karaoke?.contrast || 3) + +d.d)) }); },

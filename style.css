@@ -626,3 +626,6 @@ body.kar #stamp { z-index: 7; }
 #kkies { width: auto; justify-self: center; align-self: center; }
 /* karaoke: logo, klok en fles blijven rechtsboven, het kader eronder */
 .kkader { width: min(90vw, 136vh); margin-top: 16vh; }
+/* aftelvideo: beeldvullend over alles heen */
+#eindvideo { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: contain; background: #000; z-index: 30; }
+#eindvideo[hidden] { display: none; }
