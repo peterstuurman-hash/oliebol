@@ -250,12 +250,13 @@ function karaoke() {
 }
 $('#kkies').addEventListener('click', kiesVenster);
 // waakhond: loopt het karaokebeeld niet meer terwijl het venster nog gekoppeld is, koppel het dan vanzelf opnieuw
-let kFrame = Date.now();
-const kTel = () => { kFrame = Date.now(); $('#kvideo').requestVideoFrameCallback?.(kTel); };
+let kFrame = Date.now(), kAantal = 0, kMeld = 0;
+const kTel = () => { kFrame = Date.now(); kAantal++; $('#kvideo').requestVideoFrameCallback?.(kTel); };
 $('#kvideo').requestVideoFrameCallback?.(kTel);
 setInterval(() => {
   const v = $('#kvideo'); if (!kStream) return;
   const tr = kStream.getVideoTracks()[0];
+  if (gid && Date.now() - kMeld > 3000) { kMeld = Date.now(); const s = tr?.getSettings?.() || {}; store.set(`pub/${gid}/karinfo`, { n: kMeld, beelden: kAantal, sinds: Math.round((kMeld - kFrame) / 100) / 10, stil: !!tr?.muted, staat: tr?.readyState || '', pauze: v.paused, breed: v.videoWidth, soort: s.displaySurface || '', naam: tr?.label || '', zichtbaar: document.visibilityState, aan: kAan, vol: !!document.fullscreenElement, t: Math.round(v.currentTime) }); }
   if (!tr || tr.readyState === 'ended') { kStream = null; karaoke(); return; } // delen gestopt: de kiesknop komt terug
   if (!v.srcObject) v.srcObject = kStream;
   if (v.paused) v.play().catch(() => {});
