@@ -224,14 +224,11 @@ async function kiesVenster() {
   if (kBezig) return; kBezig = true;
   try {
     // de kwis blijft vooraan: de browser springt na het kiezen niet naar het gedeelde tabblad of venster
-    const opt = { video: { frameRate: 30, displaySurface: 'browser' }, audio: false }; // tabblad: dat blijft altijd meelopen, ook als de kwis ervoor staat
+    const opt = { video: { frameRate: 30, displaySurface: 'window' }, audio: false };
     if (window.CaptureController) { opt.controller = new CaptureController(); }
     const p = navigator.mediaDevices.getDisplayMedia(opt);
     const s = await p;
     try { opt.controller?.setFocusBehavior('no-focus-change'); } catch { /* te laat of niet ondersteund */ }
-    // alleen een Chrome-tabblad blijft meelopen als de kwis ervoor staat; een venster of heel scherm bevriest
-    if ((s.getVideoTracks()[0]?.getSettings?.().displaySurface || 'browser') !== 'browser') { s.getTracks().forEach(t => t.stop()); kFout('Dat was een venster. Kies bovenin het lijstje "Chrome-tabblad" en klik daar Spotify aan.'); kBezig = false; karaoke(); return; }
-    kFout('');
     kStream?.getTracks().forEach(t => t.stop());
     kStream = s; s.getVideoTracks()[0].addEventListener('ended', () => { if (kStream === s) { kStream = null; karaoke(); } });
     const v = $('#kvideo'); v.srcObject = s; v.play().catch(() => {});
@@ -269,7 +266,7 @@ setInterval(() => {
 
 $('#kvol').addEventListener('click', () => { $('#kvol').hidden = true; });
 document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) $('#kvol').hidden = true; else if (kStream && !$('#gate')) $('#kvol').hidden = false; });
-$('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Spotify-tabblad gekozen ✓' : '🎤 Kies alvast het Spotify-tabblad voor karaoke'; });
+$('#kvoor').addEventListener('click', async () => { await kiesVenster(); $('#kvoor').textContent = kStream ? '🎤 Spotify gekozen ✓' : '🎤 Kies alvast Spotify voor karaoke'; });
 
 store.on(`pub/${gid}`,
  v => { pub = v || {}; render(); });
