@@ -62,11 +62,13 @@ const partsOf = q => q.textB ? ['a', 'b'] : ['a'];
 const allJudged = q => teams().every(t => partsOf(q).every(p => verdict(q, t.id, p) !== undefined));
 const pointsFor = (q, tid) => (verdict(q, tid, 'a') ? +q.points || 0 : 0) + (q.textB && verdict(q, tid, 'b') ? +q.pointsB || 0 : 0);
 
-function calcScores(doneIds, round) {
+// extra: straf- en extra punten van de jury ({ tid, pts, t }), tellen mee in het totaal
+function calcScores(doneIds, round, extra = st.sec.extra) {
   const scores = {};
   for (const t of teams()) {
     let total = 0, r = 0;
     for (const qid of doneIds) { const q = st.sec.questions[qid]; if (!q) continue; const p = pointsFor(q, t.id); total += p; if (q.round === round) r += p; }
+    for (const x of Object.values(extra || {})) if (x.tid === t.id) total += +x.pts || 0;
     scores[t.id] = { total, round: r };
   }
   return scores;
@@ -332,11 +334,9 @@ function gameHtml() {
       <button class="big go" data-act="resume">Verder met het spel</button>`;
   const roundShown = phase === 'round' && pub.state.round === next?.round;
   const firstOfRound = next && !qs.some(q => q.round === next.round && sec.done?.[q.id]);
-  const nextBtn = !next ? '' : firstOfRound && !roundShown
-    ? `<button class="big drum" data-act="round" data-r="${next.round}">Start ronde ${next.round}</button>`
-    : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
+  const nextBtn = !next || (firstOfRound && !roundShown) ? '' : `<button class="big go" data-act="show">Start vraag ${next.round}.${next.nr}</button>`;
   const lastOfRound = cur && sec.done?.[cur.id] && (!next || next.round !== cur.round);
-  const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn;
+  const after = lastOfRound ? `<button class="big go" data-act="go">Toon de stand</button>` : nextBtn || rondesHtml(next, roundShown);
   const speel = q => q.music || q.video ? `<div class="row speel"><button data-act="play">▶ Speel</button><button data-act="stopmusic">■ Stop</button></div>` : '';
   const speelNa = q => heeftNa(q) ? `<div class="row speel"><button data-act="play">▶ Antwoordfragment</button>${q.music || q.video ? '<button data-act="fragment">↻ Herhaal fragment</button>' : ''}<button data-act="stopmusic">■ Stop</button></div>` : '';
   const meer = q => `<button class="ghost meerknop" data-act="meer">${st.meer ? 'Minder' : 'Meer'}</button>${st.meer ? `<div class="meer">
@@ -344,9 +344,10 @@ function gameHtml() {
       <label>punten <input type="number" step="0.5" min="0" data-pts="points" value="${q.points}"></label>
       ${musicHtml(q)}</div>` : ''}`;
   const antw = q => `<p class="qans">${esc(q.answer.replaceAll('|', ' / '))}</p>`;
+  const puntenKnop = '<button class="ghost wide" data-tab="stand">± Straf- of extra punten</button>';
   const blader = seenQs().some(q => q.id !== cur?.id || phase === 'lobby' || phase === 'round') ? '<button class="ghost wide" data-act="view">◀ Terugbladeren</button>' : '';
 
-  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (nextBtn || `<section class="card center"><h2>Afgelopen</h2></section><button class="big go" data-act="restart">↺ Start spel opnieuw</button>`) + rondesHtml(next, roundShown) + blader;
+  if (phase === 'lobby' || phase === 'round' || phase === 'standings' || !cur) return (next ? nextBtn : '<section class="card center"><h2>Afgelopen</h2></section>') + rondesHtml(next, roundShown) + (phase === 'standings' ? puntenKnop : '') + blader + '<button class="ghost danger wide" data-act="restart">↺ Start spel opnieuw</button>';
   if (phase === 'question') return `<section class="card qbox">
       <p class="qtext">${esc(cur.text)}</p>${antw(cur)}${cur.note ? `<p class="qnote">${esc(cur.note)}</p>` : ''}${speel(cur)}${meer(cur)}</section>
     <section class="card binnen">${teams().map(t => { const a = answerOf(cur.id, t.id); return `<div class="live ${a.sent ? 'sent' : ''}"><span>${esc(teamName(t))}</span><i>${esc(a.a || '')}</i><b>${a.sent ? '✓' : ''}</b></div>`; }).join('')}</section>
@@ -354,8 +355,8 @@ function gameHtml() {
   if (phase === 'closed') { const ready = allJudged(cur); return `<section class="card">${antw(cur)}${speelNa(cur)}${judgeHtml(cur)}
       <button class="wide" data-act="auto">Neem voorstellen over</button></section>
       <button class="big go" data-act="reveal" ${ready ? '' : 'disabled'}>Toon antwoord</button>${blader}`; }
-  if (phase === 'answer') return `${heeftNa(cur) ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${blader}`;
-  if (phase === 'wrong') return (heeftNa(cur) ? `<section class="card">${speelNa(cur)}</section>` : '') + after + blader;
+  if (phase === 'answer') return `${heeftNa(cur) ? `<section class="card">${antw(cur)}${speelNa(cur)}</section>` : ''}<button class="big shame" data-act="wrong">Toon foute antwoorden</button>${after}${puntenKnop}${blader}`;
+  if (phase === 'wrong') return (heeftNa(cur) ? `<section class="card">${speelNa(cur)}</section>` : '') + after + puntenKnop + blader;
   if (phase === 'drum') return `<button class="big go" data-act="go">GO! Toon de stand</button>`;
   return `<section class="card center"><h2>Afgelopen</h2></section><button class="big go" data-act="restart">↺ Start spel opnieuw</button>`;
 }
@@ -363,10 +364,10 @@ function gameHtml() {
 // een knop per ronde, om zelf te kiezen welke ronde begint
 function rondesHtml(next, roundShown) {
   const nrs = [...new Set(questions().map(q => q.round))];
-  if (nrs.length < 2) return '';
-  return `<section class="card"><h2>Rondes</h2>${nrs.map(r => {
-    const qs = questions().filter(q => q.round === r), n = qs.filter(q => st.sec.done?.[q.id]).length, nu = roundShown && r === next?.round;
-    return `<button class="wide" data-act="round" data-r="${r}" ${n === qs.length || nu ? 'disabled' : ''}>${n === qs.length ? `Ronde ${r} klaar ✓` : nu ? `Ronde ${r} staat klaar` : n ? `Verder met ronde ${r} (${n} van ${qs.length} geweest)` : `Start ronde ${r}`}</button>`;
+  return `<section class="card rondes"><h2>Rondes</h2>${nrs.map(r => {
+    const qs = questions().filter(q => q.round === r), n = qs.filter(q => st.sec.done?.[q.id]).length, nu = roundShown && r === next?.round, klaar = n === qs.length;
+    return `<div class="ronde"><b>Ronde ${r}</b><span>${klaar ? 'klaar ✓' : nu ? 'staat klaar' : n ? `${n} van ${qs.length} geweest` : `${qs.length} ${qs.length === 1 ? 'vraag' : 'vragen'}`}</span>
+      ${klaar || nu ? '' : `<button class="${r === next?.round ? 'go' : ''}" data-act="round" data-r="${r}">${n ? 'Verder' : 'Start'}</button>`}</div>`;
   }).join('')}</section>`;
 }
 // terugbladeren: alleen jij ziet dit, het scherm en de teams merken er niets van
@@ -382,8 +383,39 @@ function viewHtml(q) {
 }
 
 // alles wat je tijdens het spel zelden nodig hebt staat in het menu
+const plusMin = n => (n > 0 ? '+' : '−') + fmtPts(Math.abs(n));
 function standHtml() {
-  return `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(st.pub.teams, st.pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>`;
+  const vraagLoopt = st.pub.state?.phase === 'question', gekozen = st.pub.teams?.[st.puntTeam] ? st.puntTeam : '', n = st.puntAantal || 1;
+  const lijst = Object.entries(st.sec.extra || {}).sort((a, b) => b[1].t - a[1].t);
+  return `<section class="card"><h2>Stand</h2><ol class="rank">${ranking(st.pub.teams, st.pub.scores).map(t => `<li>${esc(teamName(t))}<b>${fmtPts(t.total)}</b></li>`).join('')}</ol></section>
+    <section class="card"><h2>Straf- en extra punten</h2>
+      ${vraagLoopt ? '<p class="devstate warn">Er loopt een vraag. Punten geven kan na STOP.</p>' : ''}
+      <div class="keuze">${teams().map(t => `<button class="${t.id === gekozen ? 'go' : ''}" data-act="puntteam" data-tid="${t.id}">${esc(teamName(t))}</button>`).join('')}</div>
+      <div class="keuze vast">${[1, 2, 3, 5, 10].map(x => `<button class="${x === n ? 'go' : ''}" data-act="puntaantal" data-n="${x}">${x}</button>`).join('')}</div>
+      <div class="keuze twee"><button class="straf" data-act="punten" data-soort="straf" ${gekozen && !vraagLoopt ? '' : 'disabled'}>Strafpunten −${n}</button><button class="extra" data-act="punten" data-soort="extra" ${gekozen && !vraagLoopt ? '' : 'disabled'}>Extra punten +${n}</button></div>
+      ${gekozen ? '' : '<p class="hint">Kies eerst een team.</p>'}</section>
+    ${lijst.length ? `<section class="card"><h2>Gegeven</h2>${lijst.map(([id, x]) => `<div class="ronde"><b>${plusMin(x.pts)}</b><span>${esc(teamName(st.pub.teams?.[x.tid]))} · ${new Date(x.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}</span><button class="ghost" data-act="puntweg" data-id="${id}">Ongedaan maken</button></div>`).join('')}</section>` : ''}`;
+}
+// jukebox: YouTube-links uit de eigen lijst en de mp4's uit de map op het scherm
+const mmss = x => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+const jukeLijst = () => [
+  ...Object.entries(st.sec.juke || {}).sort((a, b) => a[1].t - b[1].t).map(([id, j]) => ({ key: id, titel: j.titel, meta: 'YouTube' + (j.start || j.end ? ` · ${mmss(j.start || 0)} tot ${j.end ? mmss(j.end) : 'het einde'}` : ''), eigen: true, cmd: { soort: 'yt', id: j.video, start: j.start || 0, end: j.end || 0 } })),
+  ...String(st.pub.eindinfo?.videos || '').split('|').filter(f => f && f !== st.pub.eind?.file).map(f => ({ key: 'f:' + f, titel: f.replace(/\.\w+$/, ''), meta: 'Video uit de map', cmd: { soort: 'mp4', file: f } })),
+];
+const jukeAan = () => st.pub.juke?.cmd === 'play';
+function jukeHtml() {
+  const j = st.pub.juke, l = jukeLijst();
+  return `<section class="card"><h2>Jukebox</h2>
+      ${j?.fout ? `<p class="devstate warn">${esc(j.fout)}</p>` : ''}
+      ${l.length ? l.map(x => { const nu = jukeAan() && j.key === x.key; return `<div class="ronde juke ${nu ? 'nu' : ''}"><span><b>${esc(x.titel)}</b><small>${nu ? 'Speelt nu' : esc(x.meta)}</small></span>
+        ${x.eigen ? `<button class="ghost" data-act="jukeweg" data-k="${esc(x.key)}" aria-label="Verwijder ${esc(x.titel)}">✕</button>` : ''}
+        <button class="go" data-act="jukespeel" data-k="${esc(x.key)}">▶ Speel</button></div>`; }).join('') : '<p class="hint">Nog geen clips. Plak hieronder een YouTube-link, of zet mp4\'s in de map op het scherm.</p>'}</section>
+    ${jukeAan() ? '<button class="big stop" data-act="jukestop">■ Stop clip</button>' : ''}
+    <section class="card"><h2>Clip toevoegen</h2>
+      <input id="jlink" placeholder="YouTube-link" inputmode="url" autocomplete="off">
+      <input id="jtitel" placeholder="Titel (mag leeg)" autocomplete="off">
+      <div class="keuze twee"><input id="jstart" placeholder="Start, bijv. 0:07" autocomplete="off"><input id="jeind" placeholder="Eind, bijv. 0:20" autocomplete="off"></div>
+      <button class="wide" data-act="jukeerbij">Toevoegen</button></section>`;
 }
 function linksHtml() {
   return `<section class="card"><h2>Groot scherm</h2>
@@ -397,6 +429,7 @@ function pageHtml() {
   if (st.tab === 'links') return linksHtml();
   if (st.tab === 'karaoke') return karaokeHtml();
   if (st.tab === 'eind') return eindHtml();
+  if (st.tab === 'juke') return jukeHtml();
   const [, , teamsSec, vragenSec, resetSec] = setupHtml().split(/(?=<section class="card">)/);
   return st.tab === 'vragen' ? vragenHtml() + (st.edit ? '' : resetSec) : teamsSec;
 }
@@ -433,21 +466,23 @@ function karaokeHtml() {
 }
 function statusText() {
   const { pub } = st, ph = pub.state?.phase || 'lobby', q = pub.q;
-  if (st.tab !== 'game') return { teams: 'Teams', vragen: 'Vragen', links: 'Links', stand: 'Stand', karaoke: 'Karaoke', eind: 'Aftelvideo' }[st.tab] || '';
+  if (st.tab !== 'game') return { teams: 'Teams', vragen: 'Vragen', links: 'Links', stand: 'Stand', karaoke: 'Karaoke', eind: 'Aftelvideo', juke: 'Jukebox' }[st.tab] || '';
   if (!pub.meta?.started) return 'Voor de start';
   if (ph === 'round') return `Ronde ${pub.state.round}`;
   if (ph === 'drum' || ph === 'standings') return 'Stand';
   if (ph === 'final') return 'Eindstand';
   return q && ph !== 'lobby' ? `Ronde ${q.round} · vraag ${q.nr}` : 'Spel';
 }
+// vaste balk: wat staat er op het scherm
+function balkHtml() {
+  const nu = jukeAan() ? 'juke' : st.pub.karaoke?.on ? 'karaoke' : st.pub.zwart ? 'zwart' : 'kwis';
+  const bk = (b, label) => `<button data-act="beeld" data-b="${b}" class="${nu === b ? 'on' : ''} ${b === 'juke' && st.tab === 'juke' ? 'open' : ''}">${label}</button>`;
+  return bk('zwart', 'Zwart') + bk('kwis', 'Spel') + bk('karaoke', 'Karaoke') + bk('juke', 'Jukebox');
+}
 function menuHtml() {
   const ph = st.pub.state?.phase, terug = st.pub.meta?.started && !st.sec.hold && !st.view && st.pub.q && ['closed', 'answer', 'wrong'].includes(ph);
   const item = (tab, label) => `<button data-tab="${tab}" class="${st.tab === tab ? 'on' : ''}">${label}</button>`;
-  const beeld = st.pub.karaoke?.on ? 'karaoke' : st.pub.zwart ? 'zwart' : 'kwis';
-  const bk = (b, label) => `<button data-act="beeld" data-b="${b}" class="${beeld === b ? 'on' : ''}">${label}</button>`;
-  return `<p class="menukop">Op het scherm</p><div class="beeldrij">${bk('zwart', '⬛ Zwart')}${bk('kwis', 'Kwis')}${bk('karaoke', '🎤 Karaoke')}</div>
-
-    ${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('karaoke', '🎤 Karaoke')}${item('eind', '🎬 Aftelvideo')}
+  return `${item('game', 'Spel')}${item('stand', 'Stand')}${item('teams', 'Teams en foto\'s')}${item('vragen', 'Vragen')}${item('links', 'Links en toestellen')}${item('eind', '🎬 Aftelvideo')}
     ${st.pub.meta?.started ? '<button class="menuback" data-act="restart">↺ Start spel opnieuw</button>' : ''}
     ${terug ? '<button data-act="back" class="menuback">↩ Eén stap terug</button>' : ''}
     ${!st.pub.meta?.started && teams().length && questions().length ? '<button data-act="forcestart" class="menuback">Noodstart zonder foto\'s</button>' : ''}`;
@@ -455,6 +490,7 @@ function menuHtml() {
 
 let pending = false;
 function render() {
+  setHtml($('#balk'), balkHtml());
   const a = document.activeElement;
   if (a && app.contains(a) && a.matches('input:not([type=file]):not([type=checkbox])')) { pending = true; return; }
   pending = false;
@@ -468,6 +504,7 @@ app.addEventListener('focusout', () => setTimeout(() => pending && render(), 50)
 
 /* ---------- acties ---------- */
 const setPhase = (phase, extra = {}) => store.update(P, { state: { phase, n: Date.now() }, ...extra });
+const puntenNu = extra => calcScores(Object.keys(st.sec.done || {}), st.pub.ronde || 0, extra);
 const stopMusic = () => ({ cmd: 'stop', n: Date.now() });
 // wat het scherm en de teams van een vraag te zien krijgen
 const screenQ = q => ({ id: q.id, round: q.round, nr: q.nr, type: q.type, text: q.text, textB: q.textB || '', points: q.points, pointsB: q.pointsB, music: !!(q.music || q.video), photo: q.photo || null, photoFile: q.photoFile || null, pre: [!q.video && q.music, q.aMusic].filter(Boolean).map(x => hash(String(x).toLowerCase())), hide: !q.show, inRound: questions().filter(x => x.round === q.round).length });
@@ -521,10 +558,41 @@ const acts = {
   kzoom(d) { const z = Math.min(4, Math.max(1, Math.round(((st.pub.karaoke?.zoom || 1) + +d.d) * 10) / 10)); store.update(`${P}/karaoke`, { zoom: z }); },
   kschuif(d) { const k = st.pub.karaoke || {}, b = v => Math.max(-60, Math.min(60, v)); store.update(`${P}/karaoke`, { x: b((k.x || 0) + (+d.x || 0)), y: b((k.y || 0) + (+d.y || 0)) }); },
   beeld(d) {
+    if (d.b === 'juke') { st.tab = 'juke'; st.menu = false; document.activeElement?.blur(); return render(); }
+    if (jukeAan()) acts.jukestop();
     const k = st.pub.karaoke || {};
     if (d.b === 'karaoke') store.set(`${P}/music`, stopMusic());
     store.update(P, { zwart: d.b === 'zwart', karaoke: { ...k, on: d.b === 'karaoke', zoom: k.zoom || 1, x: k.x || 0, y: k.y || 0 } });
     st.tab = d.b === 'karaoke' ? 'karaoke' : 'game'; render();
+  },
+  puntteam(d) { st.puntTeam = d.tid; render(); },
+  puntaantal(d) { st.puntAantal = +d.n; render(); },
+  // straf- of extra punten: telt meteen mee en geeft een effect op het scherm
+  punten(d) {
+    const tid = st.puntTeam; if (!st.pub.teams?.[tid] || st.pub.state?.phase === 'question') return;
+    const n = Date.now(), pts = (d.soort === 'straf' ? -1 : 1) * (st.puntAantal || 1), nieuw = { tid, pts, t: n }, id = rid(8);
+    st.puntTeam = ''; st.puntAantal = 1;
+    store.update('', { [`${S}/extra/${id}`]: nieuw, [`${P}/scores`]: puntenNu({ ...st.sec.extra, [id]: nieuw }), [`${P}/effect`]: { soort: d.soort, tid, pts, n } });
+    toast(`${teamName(st.pub.teams[tid])}: ${plusMin(pts)}`);
+  },
+  puntweg(d) {
+    const x = st.sec.extra?.[d.id]; if (!x || !confirm(`${plusMin(x.pts)} voor ${teamName(st.pub.teams?.[x.tid])} ongedaan maken?`)) return;
+    const over = { ...st.sec.extra }; delete over[d.id];
+    store.update('', { [`${S}/extra/${d.id}`]: null, [`${P}/scores`]: puntenNu(over) });
+  },
+  jukespeel(d) { const x = jukeLijst().find(x => x.key === d.k); if (x) store.set(`${P}/juke`, { cmd: 'play', key: x.key, ...x.cmd, n: Date.now() }); },
+  jukestop() { store.set(`${P}/juke`, { cmd: 'stop', n: Date.now() }); },
+  jukeweg(d) { const j = st.sec.juke?.[d.k]; if (j && confirm(`"${j.titel}" uit de jukebox halen?`)) store.set(`${S}/juke/${d.k}`, null); },
+  async jukeerbij() {
+    const v = id => $(id).value.trim(), link = v('#jlink'), video = parseLink(link).video, start = secs(v('#jstart')) || 0, end = secs(v('#jeind')) || 0;
+    let titel = v('#jtitel');
+    if (!video) return toast('Dit is geen YouTube-link');
+    if (end && end <= start) return toast('Het eind moet na de start liggen');
+    document.activeElement?.blur();
+    if (!titel) try { titel = (await (await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + video)}`)).json()).title; } catch {}
+    await store.set(`${S}/juke/${rid(8)}`, { titel: titel || 'YouTube-clip', video, start, end, t: Date.now() });
+    for (const id of ['#jlink', '#jtitel', '#jstart', '#jeind']) if ($(id)) $(id).value = '';
+    toast('Clip toegevoegd');
   },
   eindkies(d) { store.update(`${P}/eind`, { file: d.f, end: st.pub.eind?.end || EIND }); },
   eindaan() { const e = st.pub.eind || {}; store.update(`${P}/eind`, { on: !e.on, end: e.end || EIND }); },
@@ -534,9 +602,9 @@ const acts = {
   kkleur() { store.update(`${P}/karaoke`, { kleur: !st.pub.karaoke?.kleur }); },
   kcontrast(d) { store.update(`${P}/karaoke`, { contrast: Math.min(8, Math.max(1, (st.pub.karaoke?.contrast || 3) + +d.d)) }); },
   async restart() {
-    if (!confirm('Spel opnieuw starten? Alle antwoorden, punten en de stand worden gewist. Teams, foto\'s en vragen blijven staan.')) return;
-    for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown', 'karaoke']) await store.set(`${P}/${k}`, null);
-    for (const k of ['judg', 'done', 'hold']) await store.set(`${S}/${k}`, null);
+    if (!confirm('Spel opnieuw starten? Alle antwoorden, punten, straf- en extra punten worden gewist. Teams, foto\'s, vragen en de jukebox blijven staan.')) return;
+    for (const k of ['q', 'ronde', 'answers', 'reveal', 'scores', 'countdown', 'karaoke', 'effect', 'juke']) await store.set(`${P}/${k}`, null);
+    for (const k of ['judg', 'done', 'hold', 'extra']) await store.set(`${S}/${k}`, null);
     await store.set(`${P}/music`, stopMusic());
     await store.set(`${P}/state`, { phase: 'lobby', n: Date.now() });
     st.view = null; st.tab = 'game'; st.menu = false; toast('Het spel staat weer aan het begin');

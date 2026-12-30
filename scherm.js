@@ -64,6 +64,7 @@ async function video(m) {
   ytTick = setInterval(() => { if (yt !== mine || !end || !mine.getCurrentTime) return; if (mine.getCurrentTime() >= end) { if (m.loop) mine.seekTo(start, true); else stopVideo(); } }, 200);
 }
 function music(m) {
+  if (m && m.cmd !== 'stop') stopShow();
   stopVideo(); melding('');
   if (m?.cmd === 'video') { player.pause(); clip = null; return video(m); }
   if (!m || m.cmd !== 'play') { melding(''); player.pause(); clip = null; return; }
@@ -189,7 +190,7 @@ function render() {
   { const fq = ph === 'question' ? pub.q : null, src = fq ? fq.photo || (fq.photoFile && local.get(String(fq.photoFile).toLowerCase())) || '' : '', el = $('#fotogroot');
     if (el.dataset.src !== src) { el.dataset.src = src; el.hidden = !src; el.innerHTML = src ? `<img src="${src}" alt="">` : ''; } }
   { const z = !!pub.zwart && !pub.karaoke?.on; $('#zwart').hidden = !z; document.body.classList.toggle('zwartbeeld', z); }
-  karaoke();
+  karaoke(); showTik();
   if (pub.music && pub.music.n !== lastMusic)
  { lastMusic = pub.music.n; music(pub.music); }
   // zet de mp3 van deze vraag alvast klaar, zodat Speel zonder wachten start
@@ -203,6 +204,69 @@ const volBeeld = () => { if (!inVenster && !document.fullscreenElement && !$('#g
 document.addEventListener('click', e => { if (!kBezig && !e.target.closest('#kkies, #kvoor')) volBeeld(); }); // niet tijdens het kieslijstje: dat kan dan vastlopen
 let kBezig = false;
 
+// ---------- jukebox en straf-/extra punten: een laag over alles heen; daarna staat er weer wat er stond ----------
+const STRAF = { id: 'KH0xYhqnxrQ', start: 7, end: 20 }; // de VAR-video bij strafpunten
+let sBeurt = 0, sYt = null, sTick = null, sWacht = [], nuJuke = 0, sEerst = true, lastJuke = 0, lastEffect = 0, lastState = 0;
+// het scherm meldt dat de clip klaar is, met hetzelfde nummer: een nieuwere opdracht blijft zo staan
+const jukeKlaar = (n, fout) => { if (pub.juke?.n === n && pub.juke.cmd === 'play') store.update(`pub/${gid}/juke`, { cmd: 'stop', fout: fout || null }); };
+function stopShow(fout) {
+  sBeurt++; clearInterval(sTick); sTick = null; sWacht.forEach(clearTimeout); sWacht = [];
+  try { sYt?.destroy(); } catch {} sYt = null;
+  const v = $('#show video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+  $('#show').hidden = true; $('#show').innerHTML = '';
+  if (nuJuke) { const n = nuJuke; nuJuke = 0; jukeKlaar(n, fout); }
+}
+function openShow() { stopShow(); stopVideo(); player.pause(); clip = null; $('#show').hidden = false; return sBeurt; }
+const straks = (ms, f) => sWacht.push(setTimeout(f, ms));
+async function showYt(m, klaar) {
+  const beurt = sBeurt; $('#show').innerHTML = '<div class="svak"><div id="showyt"></div></div>';
+  const YT = await loadYt(); if (beurt !== sBeurt) return;
+  const start = m.start || 0, end = m.end > start ? m.end : 0, mijn = f => (...a) => { if (beurt === sBeurt) f(...a); };
+  const af = mijn(klaar); let begonnen = false;
+  sYt = new YT.Player('showyt', { videoId: m.id, width: '100%', height: '100%',
+    playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start },
+    events: { onReady: mijn(e => { e.target.unMute(); e.target.seekTo(start, true); e.target.playVideo(); }),
+      onError: e => af([101, 150].includes(e.data) ? 'Deze YouTube-video mag niet buiten YouTube worden afgespeeld.' : 'YouTube kan deze video niet afspelen.'),
+      onStateChange: mijn(e => { if (e.data === 1) begonnen = true; if (e.data === 0) af(); }) } });
+  sTick = setInterval(() => { if (beurt === sBeurt && end && sYt?.getCurrentTime && sYt.getCurrentTime() >= end) af(); }, 150);
+  straks(12000, () => { if (!begonnen) af('YouTube start niet. Controleer het internet op de schermlaptop.'); });
+}
+function startJuke(m) {
+  const fout = $('#gate') ? 'Het scherm is nog niet gestart. Klik daar op Start het scherm.' : !ev.hidden ? 'De aftelvideo loopt.' : m.soort === 'mp4' && !videos.has(m.file) ? `${m.file} staat niet in de map op het scherm. Kies daar de map opnieuw.` : '';
+  if (fout) { stopShow(); return jukeKlaar(m.n, fout); }
+  const beurt = openShow(); nuJuke = m.n;
+  if (m.soort === 'yt') return showYt(m, f => stopShow(f));
+  const v = document.createElement('video'); v.playsInline = true; v.src = videos.get(m.file);
+  v.onended = () => { if (beurt === sBeurt) stopShow(); };
+  v.onerror = () => { if (beurt === sBeurt) stopShow(`${m.file} kan niet worden afgespeeld.`); };
+  $('#show').append(v); v.play().catch(() => { if (beurt === sBeurt) stopShow('De browser blokkeert de video. Klik één keer op het scherm.'); });
+}
+function puntKaart(x) {
+  clearInterval(sTick); sTick = null; sWacht.forEach(clearTimeout); sWacht = []; try { sYt?.destroy(); } catch {} sYt = null;
+  const t = { id: x.tid, ...pub.teams?.[x.tid] }, straf = x.pts < 0, beurt = sBeurt, foto = photoOf(x.tid, 'punten', straf ? 'sip' : 'blij');
+  const snippers = straf ? '' : Array.from({ length: 70 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i % 14) * 0.13}s;--v:${2.4 + (i % 5) * 0.4}s;--k:${['#ffc83d', '#3ddc97', '#ff4d8d', '#fff', '#5bb8ff'][i % 5]}"></i>`).join('');
+  $('#show').innerHTML = `<div class="puntkaart ${straf ? 'straf' : 'extra'}">${snippers ? `<div class="snippers">${snippers}</div>` : ''}
+    <h1>${straf ? 'Strafpunten' : 'Extra punten'}</h1>${foto ? `<img src="${foto}" alt="">` : `<span class="geenfoto">${OLIEBOL}</span>`}<b>${esc(teamName(t))}</b><em>${straf ? '−' : '+'}${fmtPts(Math.abs(x.pts))}</em></div>`;
+  const c = ctx().currentTime;
+  if (straf) { [330, 294, 262, 196].forEach((f, i) => toon(c + i * 0.32, f, i === 3 ? 1.4 : 0.35, 0.35)); noise(c + 0.96, 0.5, 0.9, 'lowpass', 110); }
+  else { [392, 523, 659, 784].forEach((f, i) => toon(c + i * 0.13, f, i === 3 ? 1.2 : 0.3, 0.3)); crash(); }
+  straks(7000, () => { if (beurt === sBeurt) stopShow(); });
+}
+function startEffect(x) {
+  if ($('#gate') || !ev.hidden || !pub.teams?.[x.tid]) return;
+  openShow();
+  if (x.pts >= 0) return puntKaart(x);
+  const beurt = sBeurt; let geweest = false; const kaart = () => { if (beurt === sBeurt && !geweest) { geweest = true; puntKaart(x); } };
+  showYt(STRAF, kaart); straks(35000, kaart); // lukt de video niet of duurt een reclame te lang, dan komt de kaart toch
+}
+function showTik() {
+  const j = pub.juke?.n || 0, x = pub.effect?.n || 0, s = pub.state?.n || 0;
+  if (sEerst) { sEerst = false; lastJuke = j; lastEffect = x; lastState = s; return; } // na verversen niets opnieuw afspelen
+  if (s !== lastState) { lastState = s; if (!$('#show').hidden) stopShow(); }
+  if (j !== lastJuke) { lastJuke = j; if (pub.juke?.cmd === 'play') startJuke(pub.juke); else if (nuJuke) stopShow(); }
+  if (x !== lastEffect) { lastEffect = x; if (pub.effect) startEffect(pub.effect); }
+}
+
 // ---------- aftelvideo: start vanzelf en eindigt precies op het ingestelde moment ----------
 const ev = $('#eindvideo'); let evFile = '', evDur = 0;
 function meldVideos() { if (gid) store.update(`pub/${gid}/eindinfo`, { videos: [...videos.keys()].join('|'), n: Date.now() }); }
@@ -215,7 +279,7 @@ function eindTik() {
   const nu = Date.now(), proef = e.test && nu < e.test + dur * 1000 + 2000 ? e.test : 0; // proefstart gaat voor, daarna de eigen starttijd, anders eindigen op de eindtijd
   const t = (nu - (proef || e.start || e.end - dur * 1000)) / 1000;
   if (t < 0 || t >= dur) { weg(); return; }
-  if (ev.hidden) { ev.hidden = false; player.pause(); ev.currentTime = t; ev.play().catch(() => {}); }
+  if (ev.hidden) { stopShow(); stopVideo(); ev.hidden = false; player.pause(); ev.currentTime = t; ev.play().catch(() => {}); }
   else if (!ev.seeking && (ev.paused || Math.abs(ev.currentTime - t) > 0.4)) { ev.currentTime = t; ev.play().catch(() => {}); }
 }
 setInterval(eindTik, 200);

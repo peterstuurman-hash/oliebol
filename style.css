@@ -644,9 +644,10 @@ body.laatste #stamp { z-index: 8; }
 body.laatste:not(.zwartbeeld) #stamp #klok { position: fixed; left: 0; right: 0; top: 2.5vh; bottom: auto; margin: 0 auto; width: fit-content; font-size: 12vh; border: 0; padding: 0; text-shadow: 0 0 2vh #000, 0 0 4vh #000; }
 /* bij zwart beeld groeit het hele groepje (logo, fles en klok) en staat het midden in beeld */
 body.laatste.zwartbeeld #stamp { left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: fit-content; height: fit-content; scale: 4; translate: 20vh 0; }
-/* aftelvideo: alleen de klok, groot boven in beeld over de video heen */
-body:has(#eindvideo:not([hidden])) #stamp { z-index: 31; scale: none; translate: none; }
-body:has(#eindvideo:not([hidden])) #stamp > :not(#klok) { visibility: hidden; }
+/* aftelvideo: logo en fles rechtsboven en de klok groot boven in beeld, over de video heen */
+body:has(#eindvideo:not([hidden])) #stamp { z-index: 31; scale: none; translate: none; left: auto; right: 2.2vw; top: 2vh; bottom: auto; margin: 0; }
+body:has(#eindvideo:not([hidden])) #stamp { opacity: 1; }
+body:has(#eindvideo:not([hidden])) #stamp img { mix-blend-mode: normal; filter: invert(1) drop-shadow(0 0 .5vh #000) drop-shadow(0 0 1.2vh #000); }
 body:has(#eindvideo:not([hidden])) #stamp #klok { position: fixed; left: 0; right: 0; top: 2.5vh; bottom: auto; margin: 0 auto; width: fit-content; font-size: 12vh; border: 0; padding: 0; text-shadow: 0 0 2vh #000, 0 0 4vh #000; }
 /* supervisor: keuze wat er op het scherm staat */
 .menukop { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
@@ -654,3 +655,43 @@ body:has(#eindvideo:not([hidden])) #stamp #klok { position: fixed; left: 0; righ
 #menu .beeldrij button { text-align: center; padding: 14px 4px; font-size: 16px; }
 .veld { display: grid; gap: 6px; margin: 10px 0; }
 .veld input { font-size: 18px; padding: 10px; }
+
+/* supervisor: vaste balk met wat er op het scherm staat */
+.kop { position: sticky; top: 0; z-index: 5; background: #000; }
+.kop .top { position: static; }
+#balk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--sugar); max-width: 640px; margin: 0 auto; }
+#balk button { padding: 12px 2px; min-height: 48px; font-size: 16px; border-radius: 2px; background: none; border: 1px solid #F6EEE366; color: var(--sugar); }
+#balk button.open { border: 2px solid #F6EEE3; }
+#balk button.on { background: #F6EEE3; border-color: #F6EEE3; color: #000; font-weight: 900; }
+.ronde { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ronde > b { font-size: 20px; white-space: nowrap; }
+.ronde > span { flex: 1; min-width: 0; opacity: .8; overflow-wrap: anywhere; }
+.ronde button { min-height: 48px; min-width: 48px; flex: none; }
+.ronde.juke > span { opacity: 1; display: grid; }
+.ronde.juke small { opacity: .7; }
+.ronde.juke.nu small { opacity: 1; color: #3ddc97; font-weight: 900; }
+.keuze { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.keuze.vast { grid-template-columns: repeat(5, 1fr); }
+.keuze.twee { grid-template-columns: 1fr 1fr; }
+.keuze button { min-height: 52px; padding: 8px 6px; }
+.keuze .straf { background: #c62828; color: #fff; } .keuze .extra { background: #1b7f4d; color: #fff; }
+/* scherm: jukebox en straf-/extra punten, beeldvullend over alles heen */
+#show { position: fixed; inset: 0; z-index: 20; background: #000; overflow: hidden; }
+#show[hidden] { display: none; }
+#show video { width: 100%; height: 100%; object-fit: contain; display: block; }
+#show .svak { position: absolute; inset: 0; margin: auto; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; overflow: hidden; pointer-events: none; }
+#show iframe { position: absolute; left: 0; top: -30%; width: 100%; height: 160%; border: 0; }
+.puntkaart { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; color: #fff; }
+.puntkaart.straf { background: radial-gradient(circle, #a31515, #2a0000); animation: puntschud .5s linear 3; }
+.puntkaart.extra { background: radial-gradient(circle, #1b7f4d, #02180d); }
+.puntkaart h1 { font-size: 11vh; margin: 0; line-height: 1; color: #fff; }
+.puntkaart img, .puntkaart .geenfoto { width: 36vh; height: 36vh; object-fit: cover; border: 1vh solid #fff; }
+.puntkaart .geenfoto { padding: 3vh; box-sizing: border-box; }
+.puntkaart.straf img { filter: grayscale(1) contrast(1.2); }
+.puntkaart b { font-size: 6vh; line-height: 1.1; }
+.puntkaart em { font-family: var(--display); font-style: normal; font-weight: 700; font-size: 20vh; line-height: .9; animation: puntin .7s cubic-bezier(.2, 1.6, .4, 1) both .4s; }
+.snippers { position: absolute; inset: 0; pointer-events: none; }
+.snippers i { position: absolute; top: -4vh; width: 1.4vh; height: 2.6vh; background: var(--k); animation: snipper var(--v) linear var(--d) 2 both; }
+@keyframes snipper { to { transform: translateY(110vh) rotate(900deg); } }
+@keyframes puntin { from { transform: scale(4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes puntschud { 25% { transform: translateX(-1.5vw); } 75% { transform: translateX(1.5vw); } }
