@@ -204,7 +204,7 @@ let kStream = null;
 async function kiesVenster() {
   try {
     // de kwis blijft vooraan: de browser springt na het kiezen niet naar het gedeelde tabblad of venster
-    const opt = { video: { frameRate: 30 }, audio: false };
+    const opt = { video: { frameRate: 30, displaySurface: 'window' }, audio: false }; // venster i.p.v. tabblad: dan zet Chrome geen deelbalk boven de kwis
     if (window.CaptureController) { opt.controller = new CaptureController(); }
     const p = navigator.mediaDevices.getDisplayMedia(opt);
     const s = await p;
