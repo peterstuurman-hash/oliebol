@@ -137,6 +137,24 @@ function textToQuestions(text) {
   }
   return out;
 }
+// Uploaden wist niet wat je in de app bij een vraag hebt ingesteld. Zelfde vraag en antwoord = zelfde vraag, ook met een ander nummer.
+const FRAG = ['music', 'video', 'spotify', 'start', 'end', 'loop', 'mute', 'sound'], NA = ['aMusic', 'aVideo', 'aStart', 'aEnd'];
+function behoudApp(nieuw, oud) {
+  const sleutel = q => `${q.text}|${q.answer}`.toLowerCase().replace(/\s+/g, ' ').trim(), oudBij = Object.fromEntries(oud.map(q => [sleutel(q), q]));
+  const neem = (q, o, velden) => { for (const f of velden) if (o[f] == null) delete q[f]; else q[f] = o[f]; };
+  let n = 0;
+  for (const q of Object.values(nieuw)) {
+    const o = oudBij[sleutel(q)]; if (!o) continue;
+    const tijd = x => !!(x.start || x.end || x.loop), media = x => !!(x.music || x.video || x.spotify), na = x => !!(x.aMusic || x.aVideo || x.aStart != null || x.aEnd);
+    let iets = false;
+    // tijden of loop alleen in de app: dan heb jij dit fragment daar ingesteld en blijft het zoals het is
+    if (media(o) && !tijd(q) && (tijd(o) || (!media(q) && !na(q)))) { neem(q, o, FRAG); iets = true; }
+    if (na(o) && !na(q)) { neem(q, o, NA); iets = true; }
+    if ((o.photo || o.photoFile) && (!q.photoFile || q.photoFile === o.photoFile)) { neem(q, o, ['photo', 'photoFile']); iets = true; }
+    if (iets) n++;
+  }
+  return n;
+}
 // YouTube-link -> video-id, Spotify-link -> link (die opent de supervisor zelf)
 function parseLink(s) {
   s = String(s ?? '').trim();
@@ -302,7 +320,7 @@ function musicHtml(q) {
     ${q.music || q.video ? `<label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
     <label>eind <input type="number" min="0" step="1" data-q="end" value="${q.end || ''}" placeholder="–"></label>
     <label><input type="checkbox" data-q="loop" ${q.loop ? 'checked' : ''}> loop</label>
-    ${q.video ? `<label><input type="checkbox" data-q="sound" ${soundOnly(q) ? 'checked' : ''}> alleen geluid</label><label><input type="checkbox" data-q="mute" ${q.mute ? 'checked' : ''}> geluid uit</label>` : ''}
+    ${q.video ? `<label><input type="checkbox" data-e="geluid" data-id="${q.id}" ${q.mute ? '' : 'checked'}> Geluid aan</label><label><input type="checkbox" data-e="beeld" data-id="${q.id}" ${soundOnly(q) ? '' : 'checked'}> Beeld tonen</label>` : ''}
     <button data-act="play">▶ Speel op scherm</button><button data-act="stopmusic">■ Stop</button>` : ''}
     ${q.spotify ? `<a class="btn" target="_blank" rel="noopener" href="${esc(q.spotify)}">Open in Spotify (speelt op dit toestel)</a>` : ''}</div>`;
 }
@@ -740,8 +758,8 @@ app.addEventListener('change', async e => {
       if (/\.txt$/i.test(t.files[0].name)) qs = textToQuestions(await t.files[0].text());
       else { const wb = XLSX.read(await t.files[0].arrayBuffer()); qs = rowsToQuestions(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })); }
       if (!Object.keys(qs).length) return toast('Geen vragen gevonden. Klopt de kolom "vraag"?');
-      if (questions().length && !confirm(`De ${questions().length} vragen die er nu staan vervangen door de ${Object.keys(qs).length} uit dit bestand? Foto's bij vragen gaan dan verloren.`)) { t.value = ''; return; }
-      await store.set(`${S}/questions`, qs); toast(`${Object.keys(qs).length} vragen geladen`);
+      if (questions().length && !confirm(`De ${questions().length} vragen die er nu staan vervangen door de ${Object.keys(qs).length} uit dit bestand? Fragmenten, tijden en foto's die je in de app hebt ingesteld blijven staan als ze niet in het bestand staan.`)) { t.value = ''; return; }
+      behoudApp(qs, questions()); await store.set(`${S}/questions`, qs); toast(`${Object.keys(qs).length} vragen geladen`);
     } catch (err) { console.error(err); toast('Bestand kon niet gelezen worden'); }
   }
 });
