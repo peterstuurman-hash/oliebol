@@ -267,14 +267,14 @@ function editHtml(q) {
         <label class="veld kort">Soort<select data-e="type" data-id="${id}">${['open', 'muziek', 'benadering'].map(t => `<option ${q.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
       ${C('Vraag in beeld op het scherm', 'show', q.show)}</section>
     <section class="card bewerk"><h2>Fragment bij de vraag</h2>
-      ${F('Mp3-bestand (naam in de muziekmap)', 'music', q.music, 'bijvoorbeeld 1-2.mp3')}${F('YouTube-link (gaat voor op de mp3)', 'link', link, 'plak hier een link')}
+      ${F('Mp3-bestand (naam in de muziekmap)', 'music', q.music, 'bijvoorbeeld 1-2.mp3')}${mp3Knop(q, 'musicPick')}${F('YouTube-link (gaat voor op de mp3)', 'link', link, 'plak hier een link')}
       <div class="row">${K('Start (sec)', 'start', q.start || '', '0')}${K('Eind (sec)', 'end', q.end || '', 'tot einde')}</div>
       ${C('Herhalen (loop)', 'loop', q.loop)}
       ${q.video ? C('Geluid aan', 'geluid', !q.mute) + C('Beeld tonen', 'beeld', !soundOnly(q)) : ''}
       <div class="row speel"><button data-act="test" data-q="${id}" ${q.music || q.video ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
     <section class="card bewerk"><h2>Fragment na de vraag</h2>
       <p class="hint">Dit speel je na STOP, met het antwoord erin. Laat mp3 en link leeg om hetzelfde nummer te gebruiken, met een eigen start en eind.</p>
-      ${F('Mp3-bestand', 'aMusic', q.aMusic, q.music ? 'zelfde: ' + q.music : 'bijvoorbeeld antwoord.mp3')}${F('YouTube-link', 'aLink', aLink, q.video ? 'zelfde video' : 'plak hier een link')}
+      ${F('Mp3-bestand', 'aMusic', q.aMusic, q.music ? 'zelfde: ' + q.music : 'bijvoorbeeld antwoord.mp3')}${mp3Knop(q, 'aMusicPick')}${F('YouTube-link', 'aLink', aLink, q.video ? 'zelfde video' : 'plak hier een link')}
       <div class="row">${K('Start (sec)', 'aStart', q.aStart ?? '', q.aMusic || q.aVideo ? '0' : 'zelfde start')}${K('Eind (sec)', 'aEnd', q.aEnd || '', 'tot einde')}</div>
       <div class="row speel"><button data-act="test" data-q="${id}" data-na="1" ${heeftNa(q) ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
     <section class="card bewerk"><h2>Foto bij de vraag</h2>
@@ -292,10 +292,13 @@ function editHtml(q) {
 // nummers in een ronde weer netjes 1, 2, 3 maken (zonder de vraag die weggaat)
 const renum = (round, zonder) => { const up = {}; questions().filter(x => x.round === round && x.id !== zonder).forEach((x, i) => { if (x.nr !== i + 1) up[`${x.id}/nr`] = i + 1; }); return up; };
 
+// alleen de naam van de gekozen mp3 wordt bewaard; het bestand zelf staat in de muziekmap op de schermlaptop
+const mp3Knop = (q, field) => `<label class="btn">♪ Kies mp3<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" data-e="${field}" data-id="${q.id}" hidden></label>`;
 function musicHtml(q) {
   const link = q.video ? `https://youtu.be/${q.video}` : q.spotify || '';
-  return `<div class="music">${q.music && !q.video ? `<b>♪ ${esc(q.music)}</b>` : ''}${q.video ? '<b>▶ YouTube-fragment</b>' : ''}
-    <label class="grow">YouTube- of Spotify-link <input type="text" data-q="link" value="${esc(link)}" placeholder="plak hier een link"></label>
+  return `<div class="music">${q.video ? '<b>▶ YouTube-fragment</b>' : ''}
+    <label class="grow">Mp3 <input type="text" data-e="music" data-id="${q.id}" value="${esc(q.music || '')}" placeholder="naam in de muziekmap"></label>${mp3Knop(q, 'musicPick')}
+    <label class="grow">YouTube- of Spotify-link${q.music && q.video ? ' (gaat voor op de mp3)' : ''} <input type="text" data-q="link" value="${esc(link)}" placeholder="plak hier een link"></label>
     ${q.music || q.video ? `<label>start <input type="number" min="0" step="1" data-q="start" value="${q.start || 0}"></label>
     <label>eind <input type="number" min="0" step="1" data-q="end" value="${q.end || ''}" placeholder="–"></label>
     <label><input type="checkbox" data-q="loop" ${q.loop ? 'checked' : ''}> loop</label>
@@ -706,6 +709,11 @@ app.addEventListener('change', async e => {
     let up;
     if (f === 'round') return acts.moveround(id, +t.value);
     if (f === 'photo') { if (!t.files[0]) return; try { up = { photo: await toDataUrl(t.files[0]) }; } catch { return toast('Foto lukte niet'); } }
+    else if (f === 'musicPick' || f === 'aMusicPick') {
+      const naam = t.files[0]?.name; if (!naam) return;
+      up = f === 'musicPick' ? { music: naam, video: null, spotify: null } : { aMusic: naam, aVideo: null };
+      toast(`${naam} gekozen. Hij moet ook in de muziekmap staan.`);
+    }
     else if (f === 'link') { const l = parseLink(t.value); if (t.value.trim() && !l.video && !l.spotify) toast('Dit is geen YouTube- of Spotify-link'); up = { video: l.video || null, spotify: l.spotify || null }; }
     else if (f === 'aLink') { const l = parseLink(t.value); if (t.value.trim() && !l.video) toast('Dit is geen YouTube-link'); up = { aVideo: l.video || null }; }
     else if (f === 'start') up = { start: tijd(t.value) || 0 };
@@ -717,7 +725,7 @@ app.addEventListener('change', async e => {
     else up = { [f]: t.value.trim() };
     const all = Object.fromEntries(Object.entries(up).map(([k, v]) => [`${S}/questions/${id}/${k}`, v]));
     // staat deze vraag nu op het scherm, dan gaat de wijziging daar meteen mee
-    if (st.pub.q?.id === id) { const nu = screenQ({ ...q, ...up }); for (const k of ['text', 'points', 'hide', 'type', 'music', 'photo', 'photoFile']) all[`${P}/q/${k}`] = nu[k] ?? null; }
+    if (st.pub.q?.id === id) { const nu = screenQ({ ...q, ...up }); for (const k of ['text', 'points', 'hide', 'type', 'music', 'pre', 'photo', 'photoFile']) all[`${P}/q/${k}`] = nu[k] ?? null; }
     return store.update('', all);
   }
   if (t.dataset.field) return store.set(`${P}/teams/${t.dataset.tid}/${t.dataset.field}`, t.value.trim());
