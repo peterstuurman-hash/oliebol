@@ -320,7 +320,7 @@ document.addEventListener('click', e => { if (!kBezig && !e.target.closest('#kki
 let kBezig = false;
 
 // ---------- jukebox en straf-/extra punten: een laag over alles heen; daarna staat er weer wat er stond ----------
-const STRAF = { id: 'KH0xYhqnxrQ', start: 7, end: 20 }; // de VAR-video zodra de supervisor straf- en extra punten opent
+const STRAF = { id: 'KH0xYhqnxrQ', start: 9, end: 17 }; // de VAR-video zodra de supervisor straf- en extra punten opent
 let sBeurt = 0, sYt = null, sTick = null, sWacht = [], nuJuke = 0, sEerst = true, lastJuke = 0, lastEffect = 0, lastState = 0, lastJury = 0, jury = null;
 // het scherm meldt dat de clip klaar is, met hetzelfde nummer: een nieuwere opdracht blijft zo staan
 const jukeKlaar = (n, fout) => { if (pub.juke?.n === n && pub.juke.cmd === 'play') store.update(`pub/${gid}/juke`, { cmd: 'stop', fout: fout || null }); };
