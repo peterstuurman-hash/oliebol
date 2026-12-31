@@ -109,6 +109,7 @@ function rowsToQuestions(rows) {
     const na = String(r.na_muziek ?? '').trim(), naLink = parseLink(r.na_link).video;
     if (na) q.aMusic = na;
     if (naLink) q.aVideo = naLink;
+    if (nee(r.na_beeld)) q.aSound = true;
     if (secs(r.na_start) != null) q.aStart = secs(r.na_start);
     if (secs(r.na_eind) != null) q.aEnd = secs(r.na_eind);
     if (String(r.foto ?? '').trim()) q.photoFile = String(r.foto).trim();
@@ -146,7 +147,7 @@ function textToQuestions(text) {
   return out;
 }
 // Uploaden wist niet wat je in de app bij een vraag hebt ingesteld. Zelfde vraag en antwoord = zelfde vraag, ook met een ander nummer.
-const FRAG = ['music', 'video', 'spotify', 'start', 'end', 'loop', 'mute', 'sound'], NA = ['aMusic', 'aVideo', 'aStart', 'aEnd'];
+const FRAG = ['music', 'video', 'spotify', 'start', 'end', 'loop', 'mute', 'sound'], NA = ['aMusic', 'aVideo', 'aStart', 'aEnd', 'aSound'];
 function behoudApp(nieuw, oud) {
   const sleutel = q => `${q.text}|${q.answer}`.toLowerCase().replace(/\s+/g, ' ').trim(), oudBij = Object.fromEntries(oud.map(q => [sleutel(q), q]));
   const neem = (q, o, velden) => { for (const f of velden) if (o[f] == null) delete q[f]; else q[f] = o[f]; };
@@ -184,17 +185,18 @@ const DEMO = [
 ];
 const toRows = aoa => aoa.map(r => Object.fromEntries(HEAD.map((h, i) => [h, r[i]])));
 // alle velden van een vraag als Excel-rij; een foto bij de vraag past niet in Excel en blijft in de app
-const HEAD_UIT = ['nummer', 'soort', 'vraag', 'antwoord', 'punten', 'notitie', 'tonen', 'muziek', 'link', 'start', 'eind', 'loop', 'geluid', 'beeld', 'na_muziek', 'na_link', 'na_start', 'na_eind', 'foto'];
+const HEAD_UIT = ['nummer', 'soort', 'vraag', 'antwoord', 'punten', 'notitie', 'tonen', 'muziek', 'link', 'start', 'eind', 'loop', 'geluid', 'beeld', 'na_muziek', 'na_link', 'na_start', 'na_eind', 'na_beeld', 'foto'];
 const jn = v => v ? 'ja' : 'nee';
+const naVideo = q => q.aVideo || (!q.aMusic && q.video); // speelt het fragment na de vraag van YouTube
 const rijVan = q => [q.round * 100 + q.nr, q.type, q.text, q.answer, q.points, q.note || '', jn(q.show), q.music || '', q.video ? `https://youtu.be/${q.video}` : q.spotify || '', q.start || '', q.end || '', q.loop ? 'ja' : '',
-  q.video ? jn(!q.mute) : '', q.video ? jn(!soundOnly(q)) : '', q.aMusic || '', q.aVideo ? `https://youtu.be/${q.aVideo}` : '', q.aStart ?? '', q.aEnd || '', q.photoFile || ''];
+  q.video ? jn(!q.mute) : '', q.video ? jn(!soundOnly(q)) : '', q.aMusic || '', q.aVideo ? `https://youtu.be/${q.aVideo}` : '', q.aStart ?? '', q.aEnd || '', naVideo(q) ? jn(!q.aSound) : '', q.photoFile || ''];
 function downloadExcel(qs, naam) { const ws = XLSX.utils.aoa_to_sheet([HEAD_UIT, ...qs.map(rijVan)]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'vragen'); XLSX.writeFile(wb, naam); }
 // welk fragment het scherm moet spelen: 'frag' is het fragment bij de vraag, 'na' het fragment na de vraag (met het antwoord erin)
 function musicCmd(q, mode) {
   const n = Date.now();
   if (mode === 'na') {
     const eigen = q.aVideo || q.aMusic, start = q.aStart != null ? q.aStart : eigen ? 0 : q.start || 0, end = q.aEnd || 0;
-    if (q.aVideo || (!q.aMusic && q.video)) return { cmd: 'video', id: q.aVideo || q.video, start, end, loop: false, sound: true, mute: false, n };
+    if (q.aVideo || (!q.aMusic && q.video)) return { cmd: 'video', id: q.aVideo || q.video, start, end, loop: false, sound: !!q.aSound, mute: false, n };
     if (q.aMusic || q.music) return { cmd: 'play', file: q.aMusic || q.music, start, end, loop: false, n };
     return null;
   }
@@ -300,8 +302,9 @@ function editHtml(q) {
       <div class="row speel"><button data-act="test" data-q="${id}" ${q.music || q.video ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
     <section class="card bewerk"><h2>Fragment na de vraag</h2>
       <p class="hint">Dit speel je na STOP, met het antwoord erin. Laat mp3 en link leeg om hetzelfde nummer te gebruiken, met een eigen start en eind.</p>
-      ${F('Mp3-bestand', 'aMusic', q.aMusic, q.music ? 'zelfde: ' + q.music : 'bijvoorbeeld antwoord.mp3')}${mp3Knop(q, 'aMusicPick')}${F('YouTube-link', 'aLink', aLink, q.video ? 'zelfde video' : 'plak hier een link')}
+      ${F('Mp3-bestand', 'aMusic', q.aMusic, q.music ? 'zelfde: ' + q.music : 'bijvoorbeeld antwoord.mp3')}${mp3Knop(q, 'aMusicPick')}${F('YouTube-link (gaat voor op de mp3)', 'aLink', aLink, q.video ? 'zelfde video' : 'plak hier een link')}
       <div class="row">${K('Start (sec)', 'aStart', q.aStart ?? '', q.aMusic || q.aVideo ? '0' : 'zelfde start')}${K('Eind (sec)', 'aEnd', q.aEnd || '', 'tot einde')}</div>
+      ${naVideo(q) ? C('Beeld tonen', 'naBeeld', !q.aSound) : ''}
       <div class="row speel"><button data-act="test" data-q="${id}" data-na="1" ${heeftNa(q) ? '' : 'disabled'}>▶ Test op scherm</button><button data-act="stopmusic">■ Stop</button></div></section>
     <section class="card bewerk"><h2>Foto bij de vraag</h2>
       ${F('Fotobestand (naam in de map op de schermlaptop)', 'photoFile', q.photoFile, 'bijvoorbeeld 101.jpg')}
@@ -795,6 +798,7 @@ app.addEventListener('change', async e => {
     else if (f === 'end' || f === 'aStart' || f === 'aEnd') up = { [f]: tijd(t.value) };
     else if (f === 'points') up = { points: parseFloat(String(t.value).replace(',', '.')) || 0 };
     else if (f === 'beeld') up = { sound: !t.checked };
+    else if (f === 'naBeeld') up = { aSound: !t.checked };
     else if (f === 'geluid') up = { mute: !t.checked };
     else if (f === 'show' || f === 'loop') up = { [f]: t.checked };
     else up = { [f]: t.value.trim() };

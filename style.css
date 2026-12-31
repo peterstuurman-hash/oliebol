@@ -659,6 +659,15 @@ body:is(:has(#eindvideo:not([hidden])), :has(#show:not([hidden]) :is(video, .sva
 body:is(:has(#eindvideo:not([hidden])), :has(#show:not([hidden]) :is(video, .svak)), :has(#video:not(.uit):not(.geluid))) #stamp #klok { text-shadow: 0 0 .5vh #000, 0 0 1.2vh #000; }
 /* 2027 in goud, in de letters van Paco Ciao; samen even hoog als het oude logo, zodat de klok op zijn plek blijft */
 body.screen #stamp img { width: 15.2vh; height: 4.07vh; margin: 3.4vh -.1vh 2.03vh; filter: none; mix-blend-mode: normal; }
+/* clip na de vraag: bij het antwoord staat de clip boven en het antwoord in een balk eronder; is de clip klaar, dan staat alles weer gewoon */
+body:has(#video:not(.uit):not(.geluid)):has(#stage .answer) #video { width: 124vh; top: 40%; }
+body:has(#video:not(.uit):not(.geluid)):has(#stage .answer) .answer :is(.qmeta, .onder) { visibility: hidden; }
+body:has(#video:not(.uit):not(.geluid)):has(#stage .answer) .answer .vakwrap { position: fixed; left: 50%; right: auto; top: 80vh; bottom: auto; width: 124vh; height: 14vh; margin: 0; transform: translateX(-50%); }
+body:has(#video:not(.uit):not(.geluid)):has(#stage .answer) .answer .vak { height: 100%; min-height: 0; padding: 0 3vh; }
+body:has(#video:not(.uit):not(.geluid)):has(#stage .answer) .answer .vak .antw:not(.regels) { font-size: 6vh !important; }
+body:has(#video:not(.uit):not(.geluid)):has(#stage .answer) .answer .vak .regels { font-size: 3.6vh !important; }
+body:has(#video:not(.uit):not(.geluid)):has(#stage .answer) .answer .vak .regels:has(> :nth-child(4)) { font-size: 2.2vh !important; }
+#video.achter { opacity: 0; }
 /* ondertitel: zin voor zin onderin over de video */
 #ondertitel { position: fixed; left: 4vw; right: 4vw; bottom: 6vh; z-index: 32; margin: 0; text-align: center; font-family: var(--display); font-weight: 700; font-size: 7.5vh; line-height: 1.15; letter-spacing: .02em; color: #fff; text-shadow: 0 0 .6vh #000, 0 0 1.4vh #000, 0 .3vh .6vh #000; pointer-events: none; }
 #ondertitel:empty { display: none; }

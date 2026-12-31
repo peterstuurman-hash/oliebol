@@ -149,7 +149,9 @@ function stopVideo() {
   zetKlaar();
 }
 function loadYt() { return ytApi ||= new Promise(res => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; s.remove(); melding('YouTube laadt niet. Controleer het internet en druk nog eens op Start fragment.'); }; document.head.append(s); }); }
+let vorigePh = null;
 function video(m) {
+  $('#video').classList.remove('achter');
   if (yt && yt.key === ytSleutel(m)) { yt.m = m; if (yt.begonnen) { yt.p.seekTo(yt.start, true); speelNu(yt); } return; } // Opnieuw terwijl hij loopt
   stopVideo();
   const s = yt = maakSpeler(ytSleutel(m)), beurt = ytBeurt, end = m.end > s.start ? m.end : 0; s.m = m;
@@ -298,6 +300,8 @@ function render() {
   { const z = !!pub.zwart && !pub.karaoke?.on; $('#zwart').hidden = !z; document.body.classList.toggle('zwartbeeld', z); }
   karaoke(); showTik();
   // na verversen speelt een oude opdracht niet opnieuw; alleen een nieuwe tik start iets
+  // naar de foute antwoorden terwijl de clip nog loopt: het beeld gaat weg, het geluid loopt door
+  { const ph = pub.state?.phase; if (ph !== vorigePh) { $('#video').classList.toggle('achter', ph === 'wrong'); vorigePh = ph; } }
   const mn = pub.music?.n || 0;
   if (lastMusic === null) { lastMusic = mn; if (pub.meldscherm) store.set(`pub/${gid}/meldscherm`, null); } else if (mn !== lastMusic) { lastMusic = mn; music(pub.music); }
   // foto gestart maar niet gevonden: zeg het, in plaats van stil niets tonen
