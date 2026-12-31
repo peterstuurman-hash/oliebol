@@ -337,12 +337,16 @@ async function showYt(m, klaar) {
   const beurt = sBeurt; $('#show').innerHTML = '<div class="svak"><div id="showyt"></div></div>';
   const YT = await loadYt(); if (beurt !== sBeurt) return;
   const start = m.start || 0, end = m.end > start ? m.end : 0, mijn = f => (...a) => { if (beurt === sBeurt) f(...a); };
-  const af = mijn(klaar); let begonnen = false;
+  const af = mijn(klaar); let begonnen = false, stil = 0; // stil: 1 = zonder geluid gestart omdat de browser hem tegenhield, 2 = geluid weer geprobeerd, 3 = blijft stil
   sYt = new YT.Player('showyt', { videoId: m.id, width: '100%', height: '100%',
     playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1, start },
     events: { onReady: mijn(e => { e.target.unMute(); e.target.playVideo(); }), // niet spoelen: 'start' staat al goed, en spoelen tijdens een reclame laat hem hangen
       onError: e => af([101, 150].includes(e.data) ? 'Deze YouTube-video mag niet buiten YouTube worden afgespeeld.' : 'YouTube kan deze video niet afspelen.'),
-      onStateChange: mijn(e => { if (e.data === 1) begonnen = true; if (e.data === 0) af(); }) } });
+      onStateChange: mijn(e => {
+        if (e.data === 1) { begonnen = true; if (stil === 1) { stil = 2; straks(400, () => { if (beurt === sBeurt) sYt.unMute(); }); } }
+        if (e.data === 2 && stil === 2) { stil = 3; sYt.mute(); sYt.playVideo(); } // geluid mag niet: dan liever beeld zonder geluid dan stilstaan
+        if (e.data === 0) af(); }) } });
+  straks(2500, () => { if (beurt === sBeurt && !begonnen && sYt?.mute) { stil = 1; sYt.mute(); sYt.playVideo(); } }); // zonder geluid mag een video altijd starten
   sTick = setInterval(() => { if (beurt === sBeurt && end && sYt?.getCurrentTime && sYt.getCurrentTime() >= end) af(); }, 150);
   for (const ms of [3000, 7000, 12000]) straks(ms, () => { if (beurt === sBeurt && !begonnen) sYt?.playVideo?.(); }); // blijft hij stilstaan, dan nog een zetje
   straks(25000, () => { if (!begonnen) af('YouTube start niet. Controleer het internet op de schermlaptop.'); });
